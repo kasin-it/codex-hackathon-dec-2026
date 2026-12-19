@@ -2,10 +2,18 @@ import { defineChannel, GET, POST } from 'eve/channels'
 import { canRead, html, loginForm, login, logout } from '../../lib/dashboard.ts'
 import { warsawDay } from '../../../src/pipeline.ts'
 
+async function reviews(request:Request){
+  if(!await canRead(request))return new Response(null,{status:401,headers:{'Cache-Control':'private, no-store'}})
+  const {reviewEndpoint}=await import('../../../src/dashboard/reviews.ts')
+  return reviewEndpoint(request)
+}
+
 export default defineChannel({
   routes:[
     POST('/dashboard/login',login),
     POST('/dashboard/logout',async()=>logout()),
+    GET('/dashboard/reviews',reviews),
+    POST('/dashboard/reviews',reviews),
     GET('/dashboard',async request=>{
       if(!await canRead(request))return loginForm()
       try{

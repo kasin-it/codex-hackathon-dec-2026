@@ -16,5 +16,12 @@ export default defineSchedule({
       const failed = 'failed' in result && Array.isArray(result.failed) ? result.failed.join(', ').slice(0,200) : 'unknown'
       throw new Error('Incomplete scheduled scan. Check sources: '+failed)
     }
+    if(process.env.WATERFLOW_APPROVED_SEND && result && typeof result==='object' &&
+       'saved' in result && result.saved && 'created' in result && typeof result.created==='string'){
+      const {dashboardQueue}=await import('../../../src/service.ts')
+      const {scheduledDelivery}=await import('../../../src/scheduled-delivery.ts')
+      const receipt=await scheduledDelivery(await dashboardQueue(),result.created)
+      console.info('Waterflow delivery',receipt.status)
+    }
   },
 })

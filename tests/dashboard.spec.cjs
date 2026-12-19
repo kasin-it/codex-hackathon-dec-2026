@@ -22,24 +22,30 @@ test.beforeEach(async({page})=>{
   await page.goto(pathToFileURL(join(dir,'dashboard.html')).href)
 })
 test('filter by pilot, source, lane and search, then recover from no hits',async({page})=>{
-  await page.locator('#profiles button').filter({hasText:'Civitas'}).click()
+  await page.locator('#signal-source').selectOption('pilot')
   await expect(page.locator('#total')).toHaveText('1')
-  await expect(page.locator('#detail')).toContainText('Pilotaż')
-  await expect(page.locator('#detail a[href*="erasmus-plus.ec.europa.eu"]')).toBeVisible()
-  await page.locator('#lanes [data-lane=retry]').press('Enter')
+  await page.locator('#results .lk').click()
+  await expect(page.locator('#record')).toContainText('Pilotaż')
+  await expect(page.locator('#record a[href*="erasmus-plus.ec.europa.eu"]').first()).toBeVisible()
+  await page.locator('#flow [data-filter=niedostal]').press('Enter')
   await expect(page.locator('#results')).toContainText('SWPS')
   await page.locator('#search').fill('does not exist')
+  await expect(page.locator('#sig-empty')).toBeVisible()
   await page.locator('#reset').click()
   await page.locator('#search').fill('civitas')
-  await expect(page.locator('#results button')).toHaveCount(1)
+  await expect(page.locator('#results .lk')).toHaveCount(1)
 })
-test('mobile reader opens and returns to list offline',async({page})=>{
+test('mobile review and undo persist offline and keep the original evidence',async({page})=>{
   await page.setViewportSize({width:375,height:760})
-  await page.locator('#results button').filter({hasText:'Civitas'}).click()
-  await expect(page.locator('#detail')).toContainText('KA220-HED')
+  await page.locator('#search').fill('civitas')
+  await page.locator('#results [data-decision=accepted]').click()
+  await expect(page.locator('#record')).toContainText('KA220-HED')
+  await expect(page.locator('#leadHistory')).toContainText('Akceptacja sygnału')
+  await page.reload()
+  await expect(page.locator('#leadList')).toContainText('Civitas')
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
-  await page.locator('#back').click()
-  await expect(page.locator('#search')).toBeVisible()
+  await page.locator('#leadReturn').click()
+  await expect(page.locator('#results')).toContainText('Civitas')
 })
 
 async function hosted(page){
@@ -59,8 +65,18 @@ async function hosted(page){
   data.rows.push({key:'new-job',org:'Fundacja Testowa',signal,lane:'monitor',changed:true,reasons:[],contacts:[
     {contact:'Anna Testowa',role:'Kierownik',phone:'48123456789',provider:'BetterContact',candidate:'anna@example.org',url:'https://example.org/contact'}
   ]})
-  const state={data,activity,offline:false,loads:0}
+  const state={data,activity,offline:false,loads:0,reviews:[],writes:0}
   await page.route('https://dashboard.test/**',route=>{
+    if(route.request().url().endsWith('/reviews')){
+      if(route.request().method()==='POST'){
+        state.writes++
+        if(state.conflict)return route.fulfill({status:409})
+        const review={...route.request().postDataJSON(),updatedAt:created}
+        state.reviews=[...state.reviews.filter(r=>r.key!==review.key),review]
+        return route.fulfill({json:{review}})
+      }
+      return route.fulfill({json:{reviews:state.reviews}})
+    }
     if(route.request().url().endsWith('/version')){
       if(state.offline)return route.fulfill({status:503})
       return route.fulfill({json:{day,created:data.created,activity}})
@@ -83,11 +99,12 @@ test('active scan progress updates automatically without opening sources',async(
 })
 test('live and saved scan are distinct, including while updating a filtered lead',async({page})=>{
   const state=await hosted(page)
-  await page.locator('#lanes [data-lane=jobs]').click()
+  await page.locator('#lanes [data-lane=pm]').click()
   await page.locator('#search').fill('Testowa')
   await page.locator('#changed').check()
   await page.locator('#sort').selectOption('recent')
   await expect(page.locator('#results')).toContainText('Loopster')
+  await page.locator('#results .lk').click()
   await expect(page.locator('.candidate')).toContainText('BetterContact · do weryfikacji')
   await expect(page.locator('.candidate')).toContainText('anna@example.org')
   await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0)
@@ -115,7 +132,7 @@ test('live and saved scan are distinct, including while updating a filtered lead
   await expect(page.locator('#search')).toHaveValue('Testowa')
   await expect(page.locator('#changed')).toBeChecked()
   await expect(page.locator('#sort')).toHaveValue('recent')
-  await expect(page.locator('#title')).toHaveText('Rekrutacje')
+  await expect(page.locator('#lanes [data-lane=pm]')).toHaveAttribute('aria-pressed','true')
   await expect(page.locator('#record')).toContainText('Fundacja Testowa')
 })
 test('mobile shows failed scan, preserves last status offline and closes with Escape',async({page})=>{
@@ -144,11 +161,45 @@ test('Zynt activities show the detection date and stay in monitoring',async({pag
   state.data.counts.zynt=1
   state.data.counts.zyntTimeline=100
   await page.reload()
-  await page.locator('#lanes [data-lane=zynt]').click()
+  await page.locator('#signal-source').selectOption('zynt')
+  await page.locator('#results .lk').click()
   await expect(page.locator('#total')).toHaveText('1')
   await expect(page.locator('#record')).toContainText('Data wykrycia')
   await expect(page.locator('#record')).toContainText('Zynt · FENG')
   await expect(page.locator('#record')).toContainText('Kontakt wstrzymany')
   await page.locator('.sources summary').click()
   await expect(page.locator('#sources')).toContainText('Zynt · sprawdzone wpisy organizacji100')
+})
+
+test('server review applies to one revision and a conflict never removes the new signal',async({page})=>{
+  const state=await hosted(page)
+  const target=state.data.rows.find(r=>r.org.includes('SWPS'))
+  await page.locator('#search').fill('swps')
+  await page.locator('#results [data-decision=rejected]').first().click()
+  await page.locator('#lanes [data-lane=rejected]').click()
+  await expect(page.locator('#results')).toContainText(target.org)
+  await page.locator('#results [data-decision=pending]').click()
+  await page.locator('#lanes [data-lane=all]').click()
+  await page.locator('#results [data-decision=accepted]').first().click()
+  await expect(page.locator('#leadList')).toContainText(target.org)
+  expect(state.writes).toBe(3)
+  expect(Object.keys(state.reviews[0]).sort()).toEqual(['decision','key','revision','updatedAt'])
+  target.revision='ab'.repeat(10)
+  state.conflict=true
+  await page.reload()
+  await page.locator('#search').fill('swps')
+  await page.locator('#results [data-decision=accepted]').first().click()
+  await expect(page.locator('#reviewMessage')).toContainText('Sygnał się zmienił')
+  await expect(page.locator('#leadCount')).toHaveText('(0)')
+  await expect(page.locator('#results')).toContainText(target.org)
+})
+test('all provider cards stay visible without metrics and warn about unavailable integrations',async({page})=>{
+  await hosted(page)
+  await expect(page.locator('[data-vendor]')).toHaveCount(19)
+  for(const name of ['loopster','bettercontact','zynt','inbound','resend','schedule','media','storage'])
+    await expect(page.locator('[data-vendor='+name+']')).toBeVisible()
+  await page.locator('[data-vendor=loopster] summary').click()
+  await expect(page.locator('[data-vendor=loopster]')).toContainText('25')
+  await page.locator('.wf-unconnected summary').click()
+  await expect(page.locator('.wf-unconnected')).toContainText('HeyReach')
 })

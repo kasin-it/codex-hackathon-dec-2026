@@ -4,25 +4,34 @@ import { z } from 'zod'
 import nodemailer from 'nodemailer'
 import { digest, type Lead, warsawDay } from './pipeline.ts'
 
-export function receipt(dir:string, row:Lead){
+export function deliveryKey(row:Lead){
   // A changed deadline must not create another alert for an already notified client.
-  return join(dir,'delivery',digest([row.client?.id,row.call?.id??row.key])+'.json')
+  return digest([row.client?.id,row.call?.id??row.key])
 }
 
-export async function deliver(dir:string, row:Lead, revision:string, send:(email:string,draft:NonNullable<Lead['draft']>)=>Promise<string>, today=warsawDay()){
+export function receipt(dir:string, row:Lead){
+  return join(dir,'delivery',deliveryKey(row)+'.json')
+}
+
+export function approvedMessage(row:Lead,revision:string,today:string){
   const {revision:stored, ...content}=row
   if(!row.draft||row.status!=='review'||row.reasons.length||!row.client?.email||
     stored!==revision||digest(content)!==revision)
     throw Error('Held, missing or changed draft')
   if((row.call && (row.call.deadline<=today||row.call.opens&&row.call.opens>today))||
     (row.signal?.expires&&row.signal.expires<=today)) throw Error('Outside application window')
+  return {recipient:row.client.email,draft:row.draft}
+}
+
+export async function deliver(dir:string, row:Lead, revision:string, send:(email:string,draft:NonNullable<Lead['draft']>)=>Promise<string>, today=warsawDay()){
+  const {recipient,draft}=approvedMessage(row,revision,today)
   const file=receipt(dir,row)
   mkdirSync(join(dir,'delivery'),{recursive:true,mode:0o700})
   if(existsSync(file))throw Error('Already attempted. Check the delivery record.')
   const record={key:row.key,revision,at:new Date().toISOString()}
   // Reserve before contacting the provider. Reconcile ambiguous timeouts manually.
   writeFileSync(file,JSON.stringify({...record,status:'reserved'}),{flag:'wx',mode:0o600})
-  const messageId=await send(row.client.email,row.draft)
+  const messageId=await send(recipient,draft)
   writeFileSync(file,JSON.stringify({...record,status:'accepted',messageId}))
   return messageId
 }

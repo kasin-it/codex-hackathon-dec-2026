@@ -1,4 +1,6 @@
+import { scenarioOf } from '../sdr-brief.ts'
 import { organizationRows } from './organizations.ts'
+import { vendorConfig, vendorCounts } from './vendors.ts'
 import { template } from './template.ts'
 import { warsawDay, type Input, type Lead } from '../pipeline.ts'
 
@@ -29,6 +31,7 @@ export function dashboardData(batch:Queue, outdated:boolean, attempted?:(row:Lea
   const handles=new Map(batch.data.clients.map((p,i)=>[p.id,'profile-'+i]))
   const changed=new Set(batch.changedKeys)
   return {
+    config:vendorConfig(batch.mode), feeds:vendorCounts(batch),
     mode:batch.mode, day:batch.day, created:batch.created, activity:dashboardActivity(batch.activity),
     stale:outdated || batch.day!==warsawDay(), failed:[...batch.failed,...(batch.warnings??[])], counts:batch.counts,
     clients:batch.data.clients.filter(p=>p.permission!=='opted-out').map(p=>({
@@ -37,7 +40,7 @@ export function dashboardData(batch:Queue, outdated:boolean, attempted?:(row:Lea
     })),
     rows:organizationRows(batch.rows,batch.data.clients).map(({row,orgKey,nip,ambiguous,contacts,client})=>{
       const {key,lane,org,signal,call,matchedTopics,action,status,reasons}=row
-      return {key,lane,org,orgKey,nip,ambiguous,signal,call,matchedTopics,action,status,reasons,
+      return {key,revision:row.revision,scenario:scenarioOf(row),lane,org,orgKey,nip,ambiguous,signal,call,matchedTopics,action,status,reasons,
         clientId:client && handles.get(client.id), changed:changed.has(key),
         attempted:attempted?.(row)??false, contacts}
     })

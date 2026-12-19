@@ -32,12 +32,16 @@ async function connect(t:TestContext,args:string[],env:Record<string,string>={})
 test('stdio handshake, scoped read-only tools, organization drilldown and input limits',async t=>{
   const {client,call}=await connect(t,['--demo'],{WATERFLOW_CLIENTS_JSON:secret})
   const {tools}=await client.listTools()
-  assert.deepEqual(tools.map(t=>t.name).sort(),['lead_evidence','list_grants','list_leads','list_organizations','list_sdr_briefs','organization_profile','pipeline_status','sdr_brief'])
+  assert.deepEqual(tools.map(t=>t.name).sort(),['analyze_inquiry','lead_evidence','list_grants','list_inquiries','list_leads','list_organizations','list_sdr_briefs','organization_profile','pipeline_status','research_company','sdr_brief'])
   assert.ok(tools.every(tool=>tool.annotations?.readOnlyHint&&!tool.annotations.destructiveHint))
+  assert.deepEqual(tools.filter(t=>t.annotations?.openWorldHint).map(t=>t.name).sort(),['analyze_inquiry','research_company'])
   const status=await call('pipeline_status')
   assert.equal(status.mode,'demo')
   assert.equal(status.leads,4)
   assert.equal(status.stale,false)
+  assert.equal(status.reviewsAvailable,false)
+  assert.equal(status.decisions,null)
+  await call('list_organizations',{decision:'pending'},true)
   const first=await call('list_organizations',{pageSize:1})
   assert.equal(first.nextPage,2)
   const second=await call('list_organizations',{pageSize:1,page:2})
@@ -73,12 +77,38 @@ test('stdio handshake, scoped read-only tools, organization drilldown and input 
   await call('lead_evidence',{key:'bad'},true)
 })
 
+const inquiry={from:secret+'@swps.pl',subject:'Wniosek',text:'Jak złożyć wniosek? '+secret}
+test('company research and user-provided inquiries keep senders and message text private',async t=>{
+  const {call}=await connect(t,['--demo'])
+  const result=await call('research_company',{query:'swps.pl'})
+  assert.equal(result.status,'research')
+  assert.deepEqual(result.media,{items:[],warnings:[]})
+  assert.equal(result.sendAllowed,false)
+  await call('research_company',{query:'person@example.org'},true)
+  const analysis=await call('analyze_inquiry',inquiry)
+  assert.equal(analysis.intent,'application')
+  assert.equal(analysis.status,'review')
+  assert.equal(analysis.sendAllowed,false)
+  assert.equal(analysis.draft,undefined)
+  await call('analyze_inquiry',{...inquiry,preview:true},true)
+  assert.deepEqual(await call('list_inquiries'),{available:false,items:[]})
+  await call('list_inquiries',{id:'bad'},true)
+  await call('list_inquiries',{page:0},true)
+})
+
 test('draft preview is opt-in and bound to the latest revision',async t=>{
   const {call}=await connect(t,['--demo','--reviewer'])
   const result=await call('list_leads',{query:'award'})
   const [args]=z.array(z.object({key:z.string(),revision:z.string()})).parse(result.leads)
   assert.equal((await call('preview_draft',args)).previewOnly,true)
   await call('preview_draft',{...args,revision:'0'.repeat(20)},true)
+  const reply=await call('analyze_inquiry',inquiry)
+  assert.equal(reply.previewOnly,true)
+  assert.equal(reply.sendAllowed,false)
+  assert.ok(reply.draft)
+  const hold=await call('analyze_inquiry',{...inquiry,text:'Proszę usunąć mnie z listy.'})
+  assert.equal(hold.status,'hold')
+  assert.equal(hold.draft,undefined)
 })
 
 test('live local reads reflect snapshot changes, filter by source and mask private records and diagnostics',async t=>{
@@ -124,6 +154,46 @@ test('live local reads reflect snapshot changes, filter by source and mask priva
   writeFileSync(file,secret)
   await call('pipeline_status',{},true)
   await call('list_leads',{},true)
+})
+
+test('dashboard decisions apply to the current signal revision and a missing store never implies pending',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'waterflow-reviews-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const folder=join(dir,'snapshots')
+  mkdirSync(folder)
+  const {call}=await connect(t,['--env'],{WATERFLOW_DIR:dir,WATERFLOW_STORAGE:'local',WATERFLOW_WORKSPACE:'testing'})
+  const now=new Date().toISOString()
+  const signals=['job:loopster:1','podcast:2','job:3'].map((id,i)=>({
+    id,org:i===2?'Kraków':'Łódź',at:warsawDay(),title:id,kind:'context',url:'https://example.org',evidence:'Event '+i
+  }))
+  writeFileSync(join(folder,'testing.json'),JSON.stringify({version:1,day:warsawDay(),created:now,counts:{},signals,calls:[]}))
+  assert.deepEqual((await call('pipeline_status')).decisions,{accepted:0,rejected:0,pending:3})
+  const get=async(query:string)=>z.array(z.object({key:z.string(),revision:z.string()})).length(1)
+    .parse((await call('list_leads',{query})).leads)[0]
+  const posting=await get('loopster'),podcast=await get('podcasts'),other=await get('Kraków')
+  const path=join(folder,'testing.reviews.json')
+  writeFileSync(path,JSON.stringify([
+    {...posting,decision:'accepted',updatedAt:now},{...podcast,decision:'rejected',updatedAt:now},
+    {...other,decision:'accepted',updatedAt:now,revision:'0'.repeat(20)},
+    {key:'0'.repeat(20),revision:'0'.repeat(20),decision:'accepted',updatedAt:now}
+  ]))
+  assert.deepEqual((await call('pipeline_status')).decisions,{accepted:1,rejected:1,pending:1})
+  const accepted=await call('list_organizations',{decision:'accepted'})
+  assert.equal(accepted.reviewsAvailable,true)
+  assert.partialDeepStrictEqual(accepted.organizations,[{matching:1,latest:{key:posting.key,decision:'accepted'}}])
+  assert.equal((await call('list_organizations',{decision:'accepted',preset:'podcasts'})).totalOrganizations,0)
+  assert.equal((await call('list_organizations',{decision:'rejected',preset:'podcasts'})).totalOrganizations,1)
+  assert.partialDeepStrictEqual((await call('list_organizations',{decision:'pending'})).organizations,
+    [{latest:{key:other.key,decision:'pending'}}])
+  const profile=await call('organization_profile',{query:'Łódź'})
+  assert.equal(profile.reviewsAvailable,true)
+  const records=z.array(z.object({key:z.string(),decision:z.string()})).parse(profile.records)
+  assert.deepEqual(Object.fromEntries(records.map(r=>[r.key,r.decision])),{[posting.key]:'accepted',[podcast.key]:'rejected'})
+  writeFileSync(path,secret)
+  assert.equal((await call('pipeline_status')).reviewsAvailable,false)
+  assert.equal((await call('organization_profile',{query:posting.key})).reviewsAvailable,false)
+  assert.equal((await call('list_organizations')).totalOrganizations,2)
+  assert.equal((await call('list_organizations',{decision:'pending'},true)).reviewsAvailable,false)
 })
 
 test('no implicit workspace or unsafe mode',()=>{

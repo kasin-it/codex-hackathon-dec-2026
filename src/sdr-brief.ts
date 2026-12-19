@@ -4,7 +4,7 @@ import type { Contact, Lead } from './pipeline.ts'
 type Entries = ReturnType<typeof organizationRows>
 
 // Questions are for internal qualification. No template here produces an outbound message.
-const guides = {
+export const guides = {
   signed: {
     label:'Podpisana umowa',
     angle:'Waterflow może przypisać dokumenty, osoby i terminy do jednego wymogu z umowy.',
@@ -57,7 +57,7 @@ const guides = {
   context: {label:'Sygnał wstępny',nextStep:'Poszukaj decyzji lub potwierdzonego planu złożenia wniosku.'}
 }
 
-function scenarioOf({signal:s}:Lead){
+export function scenarioOf({signal:s}:Lead){
   if(!s)return 'alert'
   if(s.kind==='rejected')return 'retry'
   if(s.kind!=='context')return s.kind

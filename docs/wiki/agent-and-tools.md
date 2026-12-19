@@ -35,3 +35,11 @@ On 19 December 2026 the team added [a local MCP server](../mcp.md) in [the hacka
 On 19 December 2026 the team added [two SDR tools](https://github.com/kasin-it/codex-hackathon-dec-2026/commit/42b6a7693c5700b2f4a092072631d9105c5326d5), bringing the default MCP inventory to eight. Eve and MCP prepare briefs from the latest saved data when requested. Each successful scan keeps the most recent change date for active leads so the team can catch up across several days. Contact details and holds are checked again at read time. See the [interactive data flow](../Waterflow-data-flow.html) and [operating guide](../mcp.md).
 
 Vercel Schedules reported an active `eve.watchlist` schedule at 08.00 Europe/Warsaw on weekdays. The first four executions on 19 December were manual invocations. The next scheduled occurrence was Monday 21 December 2026. A scan updates the queue without initiating a conversation or sending email.
+
+## Dashboard and SDR decisions
+
+On 19 December 2026 the team adopted the supplied Polish dashboard. Its workflow cards and table count pending signals from the saved scan. The provider section also reports raw volumes before deduplication, including limits, warnings and integrations that returned no matches. A contact may appear on several signals. The refresh button reads saved data and does not spend provider credits.
+
+An SDR can accept, reject or restore a signal. [Neon](../../src/storage/005_reviews.sql) stores the latest decision for each workspace and signal key. Decisions apply only to the reviewed revision. The local cloud mirror and [MCP](../mcp.md) use the same decisions. Standalone HTML keeps decisions in browser storage. CRM handoff is manual via the copy button.
+
+Approving a signal never sends a message. The separate scheduled mail path requires an exact key, revision and Warsaw day in WATERFLOW_APPROVED_SEND, documented permission, verified role, a fresh clean scan and an unused delivery reservation. It remains disabled. The Resend simulator accepted one synthetic message. The inbound webhook remains unconfigured and has only been exercised with isolated fixtures.

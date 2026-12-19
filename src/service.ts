@@ -52,6 +52,13 @@ export async function dashboardQueue():Promise<Queue|null>{
     failed:batch.warnings,changedKeys:batch.changedKeys,...queue(batch,serverClients(),warsawDay())}
 }
 
+export async function readQueue(demo:boolean):Promise<Queue|null>{
+  if(!demo)return dashboardQueue()
+  const day='2026-12-19',data=inputSchema.parse(fixture)
+  return {mode:'demo',day,created:day+'T00:00:00.000Z',data,rows:buildQueue(data,[],day),
+    counts:{signals:data.signals.length,calls:data.calls.length},failed:[]}
+}
+
 const visibleContacts = (row:Lead) => row.reasons.includes('opt-out')?[]:row.directory
 function brief(row:Lead) {
   return {

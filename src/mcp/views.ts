@@ -1,10 +1,10 @@
 import { z } from 'zod'
-import fixture from '../../fixtures/demo.json' with {type:'json'}
 import { readActivity } from '../activity.ts'
-import { organizationRows } from '../dashboard/organizations.ts'
+import { organizationProfile, organizationRows } from '../dashboard/organizations.ts'
+import { readReviews, type Review } from '../dashboard/reviews.ts'
 import type { DashboardActivity, Queue } from '../dashboard/render.ts'
-import { buildQueue, digest, inputSchema, warsawDay } from '../pipeline.ts'
-import { dashboardQueue } from '../service.ts'
+import { digest, warsawDay } from '../pipeline.ts'
+import { readQueue as snapshot } from '../service.ts'
 
 export const page=z.int().min(1).max(100000).optional()
 const pagination={page,pageSize:z.int().min(1).max(25).optional()}
@@ -18,15 +18,23 @@ export const filters=z.strictObject({
   preset:z.enum(['all','award','retry','intent','alert','monitor','jobs','podcasts','zynt','loopster','contacts','bettercontact','changed','profiles']).optional(),
   contact:z.enum(['any','with','without','email','phone','candidate']).optional(),
   grantKey:z.string().regex(/^[0-9a-f]{20}$/).optional().describe('Dopasowania z kolejki dla grantKey z list_grants.'),
+  decision:z.enum(['accepted','rejected','pending']).optional().describe('Ocena sygnału w dashboardzie. Akceptacja nie oznacza zgody na kontakt.'),
   status:z.enum(['review','hold']).optional(), ...pagination
 })
 type Entry=ReturnType<typeof organizationRows>[number]
 
-async function snapshot(demo:boolean):Promise<Queue|null>{
-  if(!demo)return dashboardQueue()
-  const day='2026-12-19',data=inputSchema.parse(fixture)
-  return {mode:'demo',day,created:day+'T00:00:00.000Z',data,rows:buildQueue(data,[],day),
-    counts:{signals:data.signals.length,calls:data.calls.length},failed:[]}
+// Missing storage is different from a working dashboard with no reviews.
+async function decisionsFor(batch:Queue){
+  if(batch.mode==='demo')return null
+  const saved=await readReviews().catch(()=>null)
+  if(!saved)return null
+  const byKey=new Map(saved.map(r=>[r.key,r]))
+  const decisions=new Map<string,Review['decision']>()
+  for(const {key,revision} of batch.rows){
+    const current=byKey.get(key)
+    decisions.set(key,current?.revision===revision?current.decision:'pending')
+  }
+  return decisions
 }
 
 function info(batch:Queue){
@@ -43,13 +51,26 @@ function progress(activity?:DashboardActivity){
 
 export async function pipelineStatus(demo:boolean){
   const batch=await snapshot(demo)
-  if(!batch)return {mode:'live',snapshot:false,activity:progress(await readActivity())}
+  if(!batch)return {mode:'live',snapshot:false,reviewsAvailable:false,activity:progress(await readActivity())}
   const entries=organizationRows(batch.rows,batch.data.clients)
+  const decisions=await decisionsFor(batch)
+  const counts={accepted:0,rejected:0,pending:0}
+  if(decisions)for(const decision of decisions.values())counts[decision]++
   return {...info(batch),snapshot:true,activity:progress(batch.activity),counts:batch.counts,
+    reviewsAvailable:!!decisions,decisions:decisions?counts:null,
     organizations:new Set(entries.map(e=>e.orgKey)).size,leads:entries.length,
     changedLeads:demo?entries.length:batch.changedKeys?.length??0,
     review:entries.filter(e=>e.row.status==='review').length,
     lanes:Object.fromEntries([...Map.groupBy(entries,e=>e.row.lane)].map(([lane,rows])=>[lane,rows.length]))}
+}
+
+export async function getOrganization(demo:boolean,{query,page}:{query:string,page?:number}){
+  const batch=await snapshot(demo)
+  if(!batch)return {error:'Run a scan first.'}
+  const profile=organizationProfile(organizationRows(batch.rows,batch.data.clients),query,page)
+  const decisions=await decisionsFor(batch)
+  return {...info(batch),...profile,reviewsAvailable:!!decisions,
+    records:profile.records?.map(record=>({...record,decision:decisions?.get(record.key)}))}
 }
 
 const normalize=(value:string)=>value.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replaceAll('ł','l')
@@ -89,6 +110,8 @@ export async function listGrants(demo:boolean,opts:z.infer<typeof grantFilters>)
 export async function listOrganizations(demo:boolean,opts:z.infer<typeof filters>){
   const batch=await snapshot(demo)
   if(!batch)return {error:'Run a scan first.'}
+  const decisions=await decisionsFor(batch)
+  if(opts.decision&&!decisions)return {...info(batch),reviewsAvailable:false,error:'Dashboard reviews unavailable.'}
   const {page=1,pageSize=10,preset='all',contact='any',query=''}=opts
   const changed=new Set(batch.changedKeys)
   const terms=normalize(query).split(/\s+/).filter(Boolean)
@@ -108,6 +131,7 @@ export async function listOrganizations(demo:boolean,opts:z.infer<typeof filters
     const eventTerms=terms.filter(t=>!haystack.includes(t))
     const events=group.filter(e=>{
       if(opts.status&&e.row.status!==opts.status)return false
+      if(opts.decision&&decisions?.get(e.row.key)!==opts.decision)return false
       const {signal:s,call:c,key,lane}=e.row
       if(opts.grantKey&&(!c||grantKey(c.id)!==opts.grantKey))return false
       if(eventTerms.length){
@@ -130,10 +154,10 @@ export async function listOrganizations(demo:boolean,opts:z.infer<typeof filters
     const {key,lane,signal,call}=events[0].row
     matches.push({orgKey,org:names[0],nip,ambiguous,suppressed,records:group.length,matching:events.length,
       hasPublicContact:!!contacts.length,hasCandidate:contacts.some(c=>c.candidate),
-      latest:{key,lane,status:events[0].row.status,date:date(events[0])||undefined,title:(signal??call)?.title.slice(0,200)}})
+      latest:{key,lane,decision:decisions?.get(key),status:events[0].row.status,date:date(events[0])||undefined,title:(signal??call)?.title.slice(0,200)}})
   }
   matches.sort((a,b)=>a.org.localeCompare(b.org,'pl')||a.orgKey.localeCompare(b.orgKey))
   const offset=(page-1)*pageSize
-  return {...info(batch),totalOrganizations:matches.length,page,pageSize,nextPage:offset+pageSize<matches.length?page+1:null,
+  return {...info(batch),reviewsAvailable:!!decisions,totalOrganizations:matches.length,page,pageSize,nextPage:offset+pageSize<matches.length?page+1:null,
     organizations:matches.slice(offset,offset+pageSize)}
 }

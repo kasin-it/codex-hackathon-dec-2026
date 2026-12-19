@@ -1,5 +1,7 @@
 import { readActivity } from '../activity.ts'
 import {createServer} from 'node:http'
+import {Readable} from 'node:stream'
+import {reviewEndpoint} from './reviews.ts'
 import {readFileSync,statSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {warsawDay} from '../pipeline.ts'
@@ -19,8 +21,17 @@ const server=createServer(async(req,res)=>{
   }
   if(!hosts.has(req.headers.host||'')||req.headers['sec-fetch-site']==='cross-site'&&req.headers['sec-fetch-mode']!=='navigate')
     return reply(403,'Forbidden')
-  if(req.method!=='GET'&&req.method!=='HEAD')return reply(405,'Method not allowed')
   try{
+    if(req.url==='/dashboard/reviews'){
+      if(req.method!=='GET'&&req.method!=='POST')return reply(405,'Method not allowed')
+      const request=new Request('http://'+req.headers.host+req.url,{
+        method:req.method,headers:req.headers as Record<string,string>,
+        ...(req.method==='POST'?{body:Readable.toWeb(req) as ReadableStream<Uint8Array>,duplex:'half'}:{})
+      })
+      const response=await reviewEndpoint(request,mirror?undefined:root)
+      return reply(response.status,await response.text(),'application/json')
+    }
+    if(req.method!=='GET'&&req.method!=='HEAD')return reply(405,'Method not allowed')
     if(req.url==='/dashboard/version'){
       const activity=await readActivity(mirror?undefined:root)
       const version=mirror?await (await import('../storage.ts')).latestVersion():statSync(file).mtimeMs

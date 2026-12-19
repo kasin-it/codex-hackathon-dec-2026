@@ -20,6 +20,7 @@
     "@modelcontextprotocol/sdk": "^1.32.3",
     "@neondatabase/serverless": "^1.2.2",
     "@vercel/blob": "^3.0.0",
+    "@vercel/functions": "^4.0.5",
     "@vercel/oidc": "^6.0.5",
     "cheerio": "^1.2.0",
     "csv-parse": "^7.0.3",
