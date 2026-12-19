@@ -43,7 +43,7 @@ The CLI reserves a receipt before SMTP handoff. If the result is uncertain, reco
 
 ## OpenAI through Vercel AI Gateway
 
-- [Eve’s model configuration](https://eve.dev/docs/agent-config) selects [`openai/gpt-5.4-mini`](https://vercel.com/ai-gateway/models/openai/gpt-5.4-mini). The configured [provider restriction](https://vercel.com/docs/ai-gateway/models-and-providers/provider-options) limits routing to OpenAI. Vercel credentials can still be used by default.
+- [Eve’s model configuration](https://eve.dev/docs/agent-config) selects [`openai/gpt-6-luna`](https://vercel.com/ai-gateway/models/openai/gpt-6-luna). The configured [provider restriction](https://vercel.com/docs/ai-gateway/models-and-providers/provider-options) limits routing to OpenAI. Vercel credentials can still be used by default.
 - Put the OpenAI project key in team **AI Gateway → Bring Your Own Key** and confirm **In Use**. Enable **Settings → Restrictions → No Fallback to Vercel Keys** for strict BYOK. This setting affects the team.
 - [Gateway authentication](https://vercel.com/docs/ai-gateway/authentication-and-byok) uses Vercel OIDC on deployments or server-only `AI_GATEWAY_API_KEY` locally. Keep user tokens and provider keys separate.
 - [Strict BYOK](https://vercel.com/docs/ai-gateway/authentication-and-byok/byok) requires purchased Gateway credits and a positive balance. Budget **$0.20 per 1,000 requests plus OpenAI usage**. The offline replay incurs no inference charges.

@@ -298,7 +298,7 @@ export const vendorJS=String.raw`
       ['Harmonogram uruchamia skan w środowisku produkcyjnym.'],
       ['Czas ostatniego zapisu nie potwierdza sposobu uruchomienia skanu.']
     ])
-    card('agent','Eve i MCP','Agent Waterflow','OpenAI GPT-5.4 mini',
+    card('agent','Eve i MCP','Agent Waterflow','OpenAI GPT-6 Luna',
       'Przegląd leadów, analiza i briefy SDR.','manual',[
       ['Eve korzysta z modelu OpenAI przez Vercel AI Gateway.'],
       ['Lokalny serwer MCP udostępnia narzędzia agentom bez otwierania dashboardu.']
