@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Waterflow · Od sygnału do briefu SDR</title>
+<style>
+:root{color-scheme:light dark;--ink:var(--foreground,#142a3e);--paper:var(--card,#fff);--line:var(--border,#d9e3eb);--dim:color-mix(in srgb,var(--ink) 72%,transparent);--wire:#8198ad;--blue:#1961b5;--green:#067763;--gold:#a45612;--purple:#6851b4}
+@media(prefers-color-scheme:dark){:root{--ink:var(--foreground,#e2eaf4);--paper:var(--card,#172332);--line:var(--border,#344253);--blue:#80bcff;--green:#5edbc3;--gold:#ffba76;--purple:#c3b0ff}}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font:14px/1.44 var(--font-sans,system-ui,-apple-system,sans-serif);-webkit-font-smoothing:antialiased}
+main{max-width:1536px;margin:auto;container-type:inline-size}
+button,a{font:inherit;color:inherit;cursor:pointer}
+button{background:none;border:0;text-align:left;padding:0}
+button:focus-visible,a:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(21px,3.8vw,30px);letter-spacing:-.043em;font-weight:720;line-height:1.2}
+header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;margin-bottom:16px}
+h1 span{color:var(--blue)}
+nav{display:flex;align-items:center;gap:3px;padding:3px;border:1px solid var(--line);border-radius:10px}
+nav button{font-size:13px;font-weight:610;min-height:32px;padding:5px 12px;border-radius:7px;color:var(--dim)}
+nav [aria-pressed=true]{background:color-mix(in srgb,var(--blue) 12%,transparent);color:var(--blue)}
+nav button:hover{color:var(--blue)}
+#clock{display:flex;align-items:center;gap:9px;flex-wrap:wrap;color:var(--dim);font-size:12px;padding:10px 0;border-block:1px solid var(--line)}
+#clock b{color:var(--ink);font-weight:620}
+#clock svg{color:var(--blue)}
+#clock span:last-child{margin-left:auto}
+svg{display:block;flex-shrink:0}
+#map{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:36px;position:relative;margin:17px 0 15px}
+.column{display:flex;flex-direction:column;min-width:0;gap:19px;--accent:var(--blue)}
+.column:first-of-type{gap:7px}
+.column:nth-of-type(2){--accent:var(--purple)}
+.column:nth-of-type(3){--accent:var(--green)}
+.column:nth-of-type(4){--accent:var(--blue)}
+.column h2{display:flex;align-items:center;color:var(--ink);font-size:15px;font-weight:660;letter-spacing:-.02em;gap:8px;margin-bottom:-9px;line-height:23px}
+.column:first-of-type h2{margin-bottom:3px}
+h2 span{border-radius:6px;color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent);font-size:11px;width:25px;text-align:center;font-weight:720;letter-spacing:.03em}
+.node{position:relative;display:flex;flex-direction:column;justify-content:center;gap:4px;padding:12px 13px;border:1px solid var(--line);border-radius:11px;background:var(--paper);min-width:0;flex:1 0 auto;overflow-wrap:anywhere;box-shadow:0 1px 2px #122c4306}
+.node:hover{border-color:var(--accent)}
+.node[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.node:after{content:'+';font-size:15px;color:var(--dim);line-height:17px;position:absolute;top:10px;right:11px}
+.node[aria-pressed=true]:after{content:'−';color:var(--accent)}
+.node b{font-size:14px;font-weight:660;line-height:1.3;letter-spacing:-.015em;padding-right:10px}
+.node small{font-size:12.5px;line-height:1.36;color:var(--dim)}
+.node .tag{font-weight:660;font-size:11px;letter-spacing:.012em;color:var(--accent);padding-right:16px}
+.node .tag svg{width:16px;height:16px}
+.tag{display:flex;align-items:center;gap:6px}
+.node.source{display:grid;grid-template-columns:27px 1fr;gap:2px 9px;align-content:center;align-items:center;padding:9px 10px}
+.source .tag{grid-row:1/3;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 9%,transparent);border-radius:8px;padding:0;width:27px;height:29px}
+.source small,.source b{grid-column:2}
+.source b{font-size:13.5px}
+.source small{font-size:12px}
+.source:after{display:none}
+[data-id=hold]{--accent:var(--gold)}
+[data-id=review]{--accent:var(--green)}
+[data-id=brief],[data-id=match],[data-id=hold]{background:color-mix(in srgb,var(--accent) 5%,var(--paper));border-color:color-mix(in srgb,var(--accent) 29%,var(--line))}
+[data-id=hold] b,[data-id=review] b{color:var(--accent)}
+#lines{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;color:var(--wire)}
+#info{border-top:1px solid var(--line);padding:16px 0 4px;display:grid;grid-template-columns:1fr 2.3fr;gap:12px 32px}
+#info h3{font-size:17px;letter-spacing:-.02em}
+#info p{font-size:13.5px;max-width:90ch;color:var(--dim)}
+#info div:first-child p{font-weight:650;font-size:11px;color:var(--blue);margin-bottom:4px}
+#links{display:flex;flex-wrap:wrap;gap:6px 16px}
+#links a{color:var(--blue);font-size:13px;font-weight:600;text-decoration-thickness:1px;text-underline-offset:3px;margin-top:8px}
+#links a:after{content:' ↗'}
+#links a:hover{text-decoration:none}
+#foot{font-size:12px;color:var(--dim);margin-top:11px}
+#map.case .node{min-height:114px}
+#map.case .column:first-of-type{gap:19px}
+#map.case .column:first-of-type h2{margin-bottom:-9px}
+@container(max-width:1060px){
+ h1{font-size:21px}
+ #map{grid-template-columns:repeat(2,minmax(0,1fr));gap:35px 36px}
+ .node{padding:10px 13px}
+ .column:nth-of-type(3) .node,.column:nth-of-type(4) .node{flex:1 0 auto}
+ .node.source{padding:9px 12px}
+ #clock span:last-child{margin-left:0}
+}
+@container(max-width:575px){
+ #map{grid-template-columns:1fr;gap:27px}
+ .column{gap:14px}
+ .column:nth-of-type(4){margin-left:12px}
+ .node{padding:7px 10px;gap:2px}
+ .node small{font-size:12px}
+ .node .tag svg{width:14px;height:14px}
+ .node .tag{font-size:10px}
+ #map{gap:22px;margin-top:12px}
+ .column h2{margin-bottom:-7px}
+ #clock{gap:5px 8px}
+ #clock span:last-child{display:none}
+ nav{width:100%}nav button{padding-inline:7px;font-size:12px;flex:1;text-align:center;white-space:nowrap}
+ #info{grid-template-columns:1fr;gap:7px}
+ .node.source{padding:6px 9px}
+ #map.case .node{min-height:0}
+}
+@media print{body{color-scheme:light}nav,#foot{display:none}#map{break-inside:avoid}.node:after{display:none}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1><span>Waterflow</span> · Od sygnału do briefu SDR</h1>
+<nav aria-label="Widok grafu">
+<button data-view="flow" aria-pressed="true">Przepływ</button>
+<button data-view="tech" aria-pressed="false">Technologie</button>
+<button data-view="case" aria-pressed="false">Przykład SWPS</button>
+</nav>
+</header>
+<div id="clock">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>
+<b>Pon.–pt. · 08:00, Warszawa</b><span>Vercel Schedules → Eve → skan źródeł</span><span>Wybierz element, aby sprawdzić szczegóły ↓</span>
+</div>
+<div id="map"></div>
+<section id="info" aria-live="polite">
+<div><p id="category"></p><h3 id="title"></h3></div>
+<div><p id="desc"></p><div id="links"></div></div>
+</section>
+<p id="foot">Stan procesu na 19 grudnia 2026 r. · Schemat poglądowy. Kliknięcia pokazują szczegóły i nie uruchamiają skanu ani wysyłki.</p>
+</main>
+<script>
+'use strict'
+const icons={
+ decision:'M4 3h16v18H4zM8 8h8M8 12h8M8 16h4',
+ signed:'M3 20h18M5 16l2-5L17 1l4 4L11 15l-6 1M14 4l4 4',
+ intent:'M14 7l2-2a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0M10 17l-2 2a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0M8 15l8-8',
+ jobs:'M2 7h20v13H2zM8 7V4h8v3M2 12q10 5 20 0M12 13v3',
+ audio:'M8 6a4 4 0 0 1 8 0v5a4 4 0 0 1-8 0zM5 10v1a7 7 0 0 0 14 0v-1M12 18v4M9 22h6',
+ zynt:'M2 12h5l3-9 4 18 3-9h5',org:'M3 21h18M5 21V8l7-5 7 5v13M9 10h1m4 0h1m-6 4h1m4 0h1m-4 7v-4h4v4',
+ directory:'M4 3h16v18H4zM8 3v18M12 9h5m-5 4h5',better:'M2 5h20v14H2zM2 6l10 8L22 6',
+ calls:'M3 5h18v16H3zM7 3v4m10-4v4M3 10h18M8 15h3',match:'M3 5h18l-7 8v6l-4 2v-8z',
+ store:'M3 6a9 3 0 1 0 18 0 9 3 0 1 0-18 0M3 6v12a9 3 0 1 0 18 0V6M3 12a9 3 0 1 0 18 0',
+ agent:'M8 4l-6 8 6 8m8-16 6 8-6 8m-6-2 4-12',brief:'M5 4h14v17H5zM9 2h6v5H9zM9 12h6m-6 4h4',
+ hold:'M21 12a9 9 0 1 0-18 0 9 9 0 1 0 18 0M10 9v6m4-6v6',
+ review:'M3 13l6 6L21 6'
+}
+const url={
+ erasmus:'https://erasmusplus.org.pl/brepo/panel_repo_files/2026/07/31/lqp5en/ka220-hed-wyniki-na-strone-2026.pdf#page=16',
+ fers:'https://www.gov.pl/attachment/0f8ecb04-3052-4756-a9e6-43cfefec0bf5',
+ smart:'https://www.gov.pl/attachment/357c8e37-f38a-43c7-9e0e-7ac82def0110',
+ agreements:'https://funduszeeuropejskie.gov.pl/raporty-i-analizy-stan-wdrazania-funduszy-europejskich-w-polsce-w-latach-2021-2027-lista-umow-z-miejscami-realizacji/',
+ next:'https://erasmus-plus.ec.europa.eu/sites/default/files/2026-11/cooperation-partnerships-higher-education-KA220-HED.pdf',
+ portal:'https://funduszeeuropejskie.gov.pl/aktualne-nabory/',
+ radon:'https://radon.nauka.gov.pl/opendata/polon/institutions?institutionUuid=55baf644-3dc9-4855-a45b-d6b971a17256'
+}
+const links={
+ decision:{'Erasmus+ · s. 16':url.erasmus,'FERS':url.fers,'Ścieżka SMART':url.smart},
+ signed:{'Wykaz umów':url.agreements},
+ intent:{'Powiat tarnowski':'https://powiattarnowski.pl/','Powiat dąbrowski':'https://samorzad.gov.pl/web/powiat-dabrowski/'},
+ jobs:{'Łukasiewicz':'https://lukasiewicz.gov.pl/kariera/','Grantera':'https://grantera.pl/kariera/','4system':'https://polska.4system.com/kariera.html','mDotacje':'https://mdotacje.pl/kariera/','BLDG':'https://bldg.pl/kariera/'},
+ audio:{'Radio Naukowe':'https://radionaukowe.pl/?s=grant','PCSS Talks':'https://www.pcss.pl/podcast/'},
+ zynt:{'Zynt':'https://getzynt.com/pl'},
+ directory:{'RAD-on · SWPS':url.radon,'Biuro projektów Civitas':'https://civitas.edu.pl/pl/nauka-i-rozwoj/dzial-koordynacji-projektow'},
+ calls:{'Nabory UE':url.portal,'Formularz KA220-HED 2027':url.next}
+}
+// Nagłówek, wynik, technologia, zastosowanie technologii i szczegóły.
+const nodes={
+ decision:['Erasmus+, FERS, SMART','Wybór, odmowa lub rezerwa','PDF.js','Czyta numer wniosku, organizację, wynik i stronę PDF.','Skan obejmuje trzy wskazane rundy. Wycofany wniosek nie jest odmową. Wybrany projekt potrzebuje jeszcze potwierdzenia podpisu. Przy kolejnych wersjach wniosku liczy się najnowsza decyzja.'],
+ signed:['Fundusze Europejskie','Podpisane umowy FENG i FERS','ExcelJS · XLSX','Odczytuje beneficjenta, NIP, datę i numer projektu.','Wykaz obejmuje wiele miejsc realizacji. Powtarzające się numery projektu liczymy raz. Podpisanie umowy uzasadnia sprawdzenie terminu pierwszego raportu.'],
+ intent:['Ogłoszenia powiatów','Poszukiwanie partnera do wniosku','WordPress API · HTML','Powiaty tarnowski i dąbrowski.','Nabór partnerów wskazuje zamiar złożenia wniosku. Termin zgłoszenia partnera może być wcześniejszy niż termin konkursu.'],
+ jobs:['Strony karier i Loopster','Rekrutacja do obsługi grantów','Cheerio · Loopster Jobs','Stanowisko, pracodawca i link do oferty.','Strony Łukasiewicza, 4system, Grantery, mDotacje i BLDG uzupełniają oferty z Loopster. Szukamy obowiązków związanych z wnioskami i rozliczeniami. Kontakt do rekrutera pomijamy. Limit pilotażu to 25 pobrań z Loopster.'],
+ audio:['Radio Naukowe, PCSS Talks','Wypowiedź lub opis odcinka','AI Gateway · Whisper','OpenAI BYOK dla wybranych nagrań PCSS.','Radio Naukowe udostępnia tekst wydawcy. Dla PCSS zapisujemy opis i dostępny fragment transkrypcji. Skan rozróżnia wypowiedź od opisu. Trzeba potwierdzić autora i rolę instytucji. Pilotaż obejmuje łącznie 60 minut audio.'],
+ zynt:['Zynt','Wzmianka o finansowaniu','Zynt API','Sygnały i publikacje pięciu instytucji.','Zynt dostarcza odsyłacz i temat. Organizacja może być autorem albo tematem publikacji. Data wykrycia nie przesądza o dacie zdarzenia.'],
+ org:['Która organizacja?','NIP lub jednoznaczna nazwa. Zachowujemy projekt, datę i źródło.','Node.js · TypeScript · Zod','Walidacja pól, numer wniosku i klucz organizacji.','Łączymy warianty nazwy po NIP. Jeśli jedna nazwa odpowiada kilku numerom NIP, rekord bez numeru zostaje osobno z ukrytymi kontaktami. Dane o kolejnych decyzjach tego samego wniosku rozstrzygamy po dacie.'],
+ directory:['RAD-on i strony instytucji','Oficjalny e-mail, telefon, nazwisko, rola oraz źródło kontaktu.','RAD-on API · HTML','Rejestr uczelni i wybrane katalogi pracowników.','Adres ogólny pomaga znaleźć instytucję. Rolę osoby w konkretnym projekcie potwierdzamy oddzielnie. Dane z publicznego katalogu nie oznaczają zgody na e-mail.'],
+ better:['BetterContact','Gdy brakuje e-maila, adres służbowy trafia do weryfikacji.','BetterContact API','Imię, nazwisko i domena pracodawcy. Limit 5 wyszukiwań.','Automatyczne wyszukiwanie dotyczy wybranych osób z oficjalnych stron Civitas, PCSS i UwB z rolą projektową i telefonem. Pomijamy rekruterów i organizacje po rezygnacji. Adres kandydujący nie zastępuje zweryfikowanego kontaktu.'],
+ calls:['Otwarte nabory','Fundusze Europejskie i Erasmus+ podają warunki oraz terminy.','Cheerio · PDF.js','Portal naborów i formularz Erasmus+ KA220-HED.','Pobieramy tematy, typy wnioskodawców, regiony i terminy. Do nowych dopasowań przechodzą nabory bez przyszłej daty otwarcia, z terminem po dniu skanu.'],
+ match:['Co warto sprawdzić?','Po odmowie szukamy nowego naboru. Po podpisie sprawdzamy raport.','Reguły w TypeScript','Temat, region, typ wnioskodawcy, termin i status decyzji.','Po odmowie wybieramy jeden nabór o największej liczbie wspólnych tematów. Dla profili z alertami sprawdzamy wszystkie pasujące nabory. Przy planie wniosku sprawdzamy załączniki. Rekrutacje, podcasty i Zynt zostają do obserwacji.'],
+ store:['Ostatni pełny skan','Agent widzi nowe i zmienione leady oraz dowód dla każdego sygnału.','Neon Postgres · Vercel Blob','Prywatny zapis skanu, wskaźnik wersji, stan i limity.','Blob przechowuje prywatną kopię danych. Neon wskazuje ostatni ukończony zapis i rejestruje zużycie limitów. Błąd źródła podstawowego pozostawia poprzedni zapis. Problemy ze źródłami dodatkowymi powodują ostrzeżenia.'],
+ agent:['Agent przez MCP lub Eve','Wybiera organizację i sprawdza dowody bez otwierania panelu.','MCP przez stdio · Eve','pipeline_status, list_organizations, organization_profile','Lokalny MCP i autoryzowany agent Eve korzystają z tej samej kolejki. Można rozpocząć od organizacji albo od naboru i przejść do pasujących wnioskodawców.'],
+ brief:['Brief dla SDR','Dlaczego teraz, z kim rozmawiać, o co zapytać i co sprawdzić.','sdr_brief · list_sdr_briefs','Zestawienie dla jednego leada lub ostatnich zmian.','Reguły tworzą brief przy odczycie aktualnych danych. Zawiera linki do dowodów, kontakty ze źródłami, powiązane projekty, możliwy nabór i następny krok. Nie uruchamia wysyłki.'],
+ hold:['Wstrzymaj kontakt','Brakuje zgody, potwierdzonej roli lub wiarygodnego sygnału.','hold','Agent wskazuje blokadę. Wiadomość pozostaje niewysłana.','Rezygnacja z kontaktu wyklucza organizację z działań sprzedażowych. Przy niejednoznacznej tożsamości ukrywamy kontakty. Sygnały kontekstowe wymagają potwierdzenia.'],
+ review:['Przekaż do oceny','Po sprawdzeniu warunków człowiek zatwierdza treść i odbiorcę.','review · CLI · Resend','Oddzielne ręczne zlecenie po zatwierdzeniu.','Status review pozwala na ręczną ocenę. Wysyłka wymaga odrębnej obsługi w CLI, udokumentowanej zgody, potwierdzenia odbiorcy i zatwierdzenia konkretnej wersji. MCP nie wysyła e-maili.']
+}
+const example={
+ decision:['31 lipca 2026 · odmowa','Wniosek 2026-1-PL01-KA220-HED-000454557 · strona 16, pozycja 137.','Wniosek 2026-1-PL01-KA220-HED-000454557 dotyczył projektu „Legal (Communication) Design Mindset”. Przed dalszym działaniem sprawdź ewentualne odwołanie i korekty listy.'],
+ org:['Uniwersytet SWPS','NIP 1180197245 · Legal (Communication) Design Mindset','Numer wniosku wiąże odmowę z jednym projektem. Inne pozycje uczelni, w tym rezerwa i podpisane umowy, dotyczą odrębnych projektów.'],
+ directory:['Kontakt ogólny','RAD-on wskazuje skrzynkę uczelni. Właściciel projektu pozostaje nieznany.','W skanie mamy ogólny adres i numer telefonu. Przed kontaktem ustal osobę prowadzącą wniosek i zweryfikuj jej rolę. W tym przypadku nie użyto BetterContact.'],
+ calls:['Erasmus+ 2027','KA220-HED · termin 9 marca 2027, godz. 12:00 czasu brukselskiego.','Formularz kolejnej rundy dotyczy partnerstw współpracy w szkolnictwie wyższym. Sprawdź aktualność terminu w oficjalnej dokumentacji.'],
+ match:['Możliwa kolejna runda','Zbieżność tematów edukacji i szkolnictwa wyższego.','Po odmowie dopasowano nabór o wspólnych tematach. Trzeba potwierdzić kryteria uczestnictwa, skład partnerstwa i plany zespołu.'],
+ brief:['Rozmowa o załącznikach','Które materiały są nadal aktualne i co wymaga ponownego zatwierdzenia?','Waterflow może porównać wymagania z poprzednią dokumentacją. Najpierw potwierdź, czy zespół planuje wrócić do tej aplikacji.'],
+ hold:['Wysyłka wstrzymana','Brak zweryfikowanej osoby, zgody na e-mail i potwierdzenia typu wnioskodawcy.','Można przejrzeć szkic wewnętrznie. Nie wysyłamy go na skrzynkę ogólną. Potwierdź odbiorcę i zgodę albo pozostaw kontakt wstrzymany.']
+}
+const labels=['Decyzje grantowe','Umowy','Zamiar','Rekrutacja','Podcasty','Publikacje']
+const tags={org:'Identyfikacja',directory:'Dane publiczne',better:'Opcjonalnie',calls:'Drugie źródło danych',match:'Dopasowanie',store:'Zapis',agent:'Odczyt',brief:'Kwalifikacja',hold:'Bez wysyłki',review:'Ręcznie'}
+const sections=[['decision','signed','intent','jobs','audio','zynt'],['org','directory','better'],['calls','match','store'],['agent','brief','hold','review']]
+const headings=['Źródła sygnałów','Wzbogacanie danych','Nabory i reguły','Praca SDR']
+const byId=id=>document.getElementById(id)
+const map=byId('map')
+let mode='flow',selected=''
+const elt=(tag,text)=>{const e=document.createElement(tag);if(text)e.textContent=text;return e}
+function choose(id){
+ selected=id
+ for(const n of map.querySelectorAll('button'))n.setAttribute('aria-pressed',String(n.dataset.id===id))
+ const data=nodes[id],individual=mode==='case'
+ byId('category').textContent=tags[id]||labels[sections[0].indexOf(id)]
+ byId('title').textContent=individual?example[id][0]:data[mode==='tech'?2:0]
+ byId('desc').textContent=individual?example[id][2]:data[4]
+ const list=byId('links')
+ list.replaceChildren()
+ const sources=individual?{decision:{'Decyzja · PDF, s. 16':url.erasmus},directory:{'RAD-on · SWPS':url.radon},calls:{'Nabór 2027 · PDF':url.next},match:{'Decyzja':url.erasmus,'Nabór 2027':url.next}}:links
+ for(const [text,href] of Object.entries(sources[id]||{})){
+  const a=elt('a',text)
+  a.href=href;a.target='_blank';a.rel='noopener noreferrer';list.append(a)
+ }
+}
+function draw(view){
+ mode=view
+ const individual=view==='case'
+ map.classList.toggle('case',individual)
+ for(const button of document.querySelectorAll('nav button'))button.setAttribute('aria-pressed',String(button.dataset.view===view))
+ map.innerHTML='<svg id="lines" aria-hidden="true"></svg>'
+ sections.forEach((ids,i)=>{
+  const col=elt('section');col.className='column'
+  const h=elt('h2')
+  h.append(elt('span','0'+(i+1)),individual?['Wynik wniosku','Profil uczelni','Kolejna szansa','Brief SDR'][i]:headings[i])
+  col.append(h)
+  ids.forEach(id=>{
+    if(individual&&!example[id])return
+    const n=elt('button'),pair=individual?example[id]:nodes[id].slice(mode==='tech'?2:0)
+    n.dataset.id=id;n.className=i===0&&!individual?'node source':'node'
+    const tag=elt('span');tag.className='tag'
+    tag.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+icons[id]+'"/></svg>'
+    if(i||individual)tag.append(tags[id]||'Erasmus+')
+    n.append(tag,elt('b',pair[0]),elt('small',pair[1]))
+    n.onclick=()=>{choose(id);if(byId('info').getBoundingClientRect().top>innerHeight-65)byId('info').scrollIntoView({block:'nearest'})}
+    col.append(n)
+  })
+  map.append(col)
+ })
+ choose(individual?'match':mode==='tech'?'store':'decision')
+ wire()
+}
+function wire(){
+ const svg=byId('lines'),base=map.getBoundingClientRect(),width=base.width
+ svg.innerHTML='<defs><marker id="arrow" markerWidth="6" markerHeight="7" refX="5" refY="3.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 6 3.5 0 7Z" fill="currentColor"/></marker></defs>'
+ function coords(id){
+   const b=map.querySelector('[data-id='+id+']').getBoundingClientRect()
+   return {l:b.left-base.left,r:b.right-base.left,t:b.top-base.top,b:b.bottom-base.top,x:(b.left+b.right)/2-base.left,y:(b.top+b.bottom)/2-base.top}
+ }
+ function path(d,arrow=true,dashed=false){
+  const line=document.createElementNS('http://www.w3.org/2000/svg','path')
+  line.setAttribute('d',d);line.setAttribute('stroke','currentColor');line.setAttribute('stroke-width','1.45');line.setAttribute('fill','none')
+  if(arrow)line.setAttribute('marker-end','url(#arrow)')
+  if(dashed)line.setAttribute('stroke-dasharray','3 3')
+  svg.append(line)
+ }
+ function down(a,b,dashed=false){
+  const p=coords(a),q=coords(b)
+  path('M'+p.x+' '+(p.b+1)+'V'+(q.t-2),true,dashed)
+ }
+ function cross(a,b,dashed=false){
+  const p=coords(a),q=coords(b)
+  path('M'+p.r+' '+p.y+'H'+((p.r+q.l)/2)+'V'+q.y+'H'+(q.l-2),true,dashed)
+ }
+ const detail=mode==='case'
+ down('org','directory')
+ if(!detail)down('directory','better',true)
+ down('calls','match')
+ if(!detail){down('match','store');down('agent','brief')}
+ down('brief','hold')
+ if(!detail){
+  const p=coords('brief'),q=coords('review')
+  path('M'+(p.l+12)+' '+p.b+'v8H'+(p.l-8)+'V'+q.y+'H'+(q.l-1))
+ }
+ if(width<=575){
+  const last=detail?'decision':'zynt'
+  for(const name of [last,detail?'directory':'better',detail?'match':'store']){
+   const p=coords(name);path('M'+p.x+' '+p.b+'v21')
+  }
+  return
+ }
+ const org=coords('org'),from=coords('decision')
+ const x=(org.l+from.r)/2
+ if(detail)cross('decision','org')
+ else{
+  for(const id of sections[0]){
+   const p=coords(id)
+   path('M'+p.r+' '+p.y+'H'+x,false)
+  }
+  path('M'+x+' '+from.y+'V'+coords('zynt').y,false)
+  path('M'+x+' '+org.y+'H'+(org.l-2))
+ }
+ const a=coords('directory'),b=coords('match')
+ if(width>1060){
+   cross('directory','match')
+   if(!detail)cross('better','match',true)
+ }else{
+   const end=coords(detail?'directory':'better')
+   const middle=(a.l+b.r)/2
+   if(!detail)path('M'+a.l+' '+a.y+'H'+(a.l-9)+'V'+(end.b+16)+'H'+middle,false)
+   path('M'+end.x+' '+end.b+'v16H'+middle+'V'+(detail?b.y-27:b.y)+'H'+(b.r+1))
+ }
+ const p=coords(detail?'match':'store'),q=coords(detail?'brief':'agent')
+ path('M'+p.r+' '+p.y+'H'+(p.r+(q.l-p.r)*.68)+'V'+q.y+'H'+(q.l-2))
+}
+document.querySelectorAll('nav button').forEach(button=>button.onclick=()=>draw(button.dataset.view))
+draw('flow')
+new ResizeObserver(wire).observe(map)
+</script>
+</body>
+</html>

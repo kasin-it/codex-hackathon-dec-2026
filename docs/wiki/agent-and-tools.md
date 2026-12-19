@@ -29,3 +29,9 @@ On 19 December 2026 the owner requested activation of Zynt and Resend. The [Zynt
 ## MCP access
 
 On 19 December 2026 the team added [a local MCP server](../mcp.md) in [the hackathon repository](https://github.com/kasin-it/codex-hackathon-dec-2026/commit/ab33a61a808a67fc99ea7918ffa8f7bf50e6a904). The project uses stdio with the production workspace. Agents can inspect the scan, search calls and organizations, follow queue matches and open source evidence. This connection has six read tools. It cannot start a scan, spend provider credits or send messages. Draft preview requires a separate reviewer configuration. The authenticated Eve agent also supports organization profiles.
+
+## SDR handoff
+
+On 19 December 2026 the team added [two SDR tools](https://github.com/kasin-it/codex-hackathon-dec-2026/commit/42b6a7693c5700b2f4a092072631d9105c5326d5), bringing the default MCP inventory to eight. Eve and MCP prepare briefs from the latest saved data when requested. Each successful scan keeps the most recent change date for active leads so the team can catch up across several days. Contact details and holds are checked again at read time. See the [interactive data flow](../Waterflow-data-flow.html) and [operating guide](../mcp.md).
+
+Vercel Schedules reported an active `eve.watchlist` schedule at 08.00 Europe/Warsaw on weekdays. The first four executions on 19 December were manual invocations. The next scheduled occurrence was Monday 21 December 2026. A scan updates the queue without initiating a conversation or sending email.
