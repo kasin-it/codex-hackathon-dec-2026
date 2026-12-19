@@ -49,13 +49,15 @@ Use `npm run gtm -- show KEY` with a returned key. Check the original evidence, 
 
 ## Scheduled pilot
 
-The [production panel](https://waterflow-gtm.vercel.app/dashboard) and agent read the same saved scan. Open **Źródła** for stage progress, warnings and remaining allowances. **[Zynt](docs/zynt.md)** shows grant mentions from the account feed and five organizations. Check the original publication before qualifying the lead. **Loopster** shows potential hiring signals. **BetterContact** shows organizations with candidate addresses. **Podcasty** distinguishes publisher transcripts, episode notes and timestamped automatic captions.
+The [production panel](https://waterflow-gtm.vercel.app/dashboard) and agent read the same saved scan. Open **Skan** for current progress and **Narzędzia** for provider details and remaining allowances. **[Zynt](docs/zynt.md)** shows grant mentions from the account feed and five organizations. Check the original publication before qualifying the lead. **Loopster** shows potential hiring signals. **BetterContact** shows organizations with candidate addresses. **Podcasty** distinguishes publisher transcripts, episode notes and timestamped automatic captions.
 
 The [pilot decision](docs/wiki/agent-and-tools.md) covers 25 job records, 5 work-email lookups and 60 audio minutes across all scheduled runs. Only the scheduled handler starts new paid requests. Agent refreshes use saved results, unmetered job counts and pending lookup status checks. Standalone manual lookups are independent of this scheduler and require separate confirmation. The pilot has no delivery step.
 
+Start on the [graph](https://waterflow-gtm.vercel.app/dashboard) or open the [five-step SDR guide](https://waterflow-gtm.vercel.app/dashboard/instrukcja). Select a signal to read its brief. [Szkice maili](https://waterflow-gtm.vercel.app/dashboard/szkice) shows read-only drafts and suggested wording for signals under review. Approval records an SDR decision only. The CRM handoff is manual. Active pages check for new data every 30 seconds in production, 10 seconds on loopback and 5 seconds during a scan or while its progress panel is open.
+
 ## Local dashboard and pilot
 
-After a live scan, run `npm run dashboard` and open [the local dashboard](http://127.0.0.1:3030/dashboard). Use `npm run gtm -- dashboard` for a standalone HTML file. The [source inventory](docs/Waterflow-zrodla.md) explains what each feed covers. Run `node src/source-report.ts` to see current counts. The panel includes evidence, organization names and public directory contacts. Private client contact details and drafts stay out of the HTML. The local server checks for updated files automatically. The [password-protected dashboard](https://waterflow-gtm.vercel.app/dashboard) reads the same cloud snapshot as the agent. The local CLI has its own queue. On a trusted machine configured with the production workspace and storage credentials, `npm run dashboard:cloud` mirrors the cloud panel on loopback. Local viewers do not prompt for a password. A failed scan keeps the previous queue with a warning.
+After a live scan, run `npm run dashboard` and open [the local dashboard](http://127.0.0.1:3030/dashboard). Use `npm run gtm -- dashboard` for a standalone HTML file. The [source inventory](docs/Waterflow-zrodla.md) explains what each feed covers. Run `node src/source-report.ts` to see current counts. The panel includes evidence, organization names and public directory contacts. Private client contact details stay out of the HTML. The standalone export omits email drafts. The local server checks for updated files automatically. The [password-protected dashboard](https://waterflow-gtm.vercel.app/dashboard) reads the same cloud snapshot as the agent. The local CLI has its own queue. On a trusted machine configured with the production workspace and storage credentials, `npm run dashboard:cloud` mirrors the cloud panel on loopback. Local viewers do not prompt for a password. A failed scan keeps the previous queue with a warning.
 
 For an offline demonstration run `npm run gtm -- demo` followed by `npm run gtm -- dashboard --demo`. The demo has its own output file.
 
@@ -125,11 +127,12 @@ Use [the environment checklist](.env.example) to configure only the needed varia
 npm run typecheck
 npm test
 npx playwright install chromium
+npx @e2e-dev/web install chromium
 npm run e2e
 ```
 
 After configuring Eve, try “Scan the sources, show SWPS with the original decision and next call, and tell me what still needs checking.” Review the cited row and deadline, then request a draft in the same conversation.
 
-The Playwright suite exercises the interactive guides. Follow the [agent guide](agent/README.md) for the separate build and authentication checks. Live cloud connections, charged lookups and delivery need separate configuration and authorization.
+Run the browser checks with Node 26. The [E2E.com suite](tests/waterflow.e2e.ts) runs against an isolated dashboard on desktop and phone viewports. It uses synthetic inputs and needs no credentials, model calls or production data. Run it alone with `npm run e2e:waterflow`. The Playwright suite covers the interactive guides, polling and additional dashboard cases. Follow the [agent guide](agent/README.md) for the separate build and authentication checks. Live cloud connections, charged lookups and delivery need separate configuration and authorization.
 
 [Sales playbook](docs/Waterflow-GTM.md) · [Source map](docs/Waterflow-GTM.html) · [Sponsor tools](docs/Waterflow-tools.md) · [Original strategy](https://claude.ai/artifact/5PbFiLfo84V2t4Q9KM3xpg#f3e88e5f-edc3) · [Decision log](docs/wiki/index.md)

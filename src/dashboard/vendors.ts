@@ -70,7 +70,7 @@ export const vendorHTML=String.raw`
     <summary>Źródła i narzędzia bez integracji</summary>
     <p>PARP i NCN nie mają oddzielnych skanerów decyzji. Ogłoszenia z ngo.pl oraz dane z KRS i REGON nie są pobierane automatycznie.</p>
     <p>HubSpot, Pipedrive i Attio nie są połączone. Brief można skopiować ręcznie do CRM.</p>
-    <p>HeyReach, Viktor i E2E Inc nie obsługują tego procesu. Testy aplikacji korzystają z Playwright.</p>
+    <p>HeyReach i Viktor nie są podłączone.</p>
   </details>
 </section>`
 
@@ -289,6 +289,11 @@ export const vendorJS=String.raw`
       'Historia skanów, wyniki i decyzje.',cfg.cloud&&(!cfg.blob||!cfg.neon)?'warn':cfg.cloud===false?'manual':configured(cfg.cloud),[
       ['Neon · baza PostgreSQL',settings(cfg.neon)],['Vercel Blob · archiwum',settings(cfg.blob)],
       ['Plik lokalny jest dostępny poza środowiskiem Vercel.']
+    ])
+    card('testing','E2E.com i Playwright','Testy interfejsu','Lokalnie i w CI',
+      'Scenariusze SDR na komputerze i telefonie.','manual',[
+      ['Testy korzystają z fikcyjnych danych i nie wysyłają wiadomości.'],
+      ['E2E.com',undefined,'https://e2e.com/'],['Playwright',undefined,'https://playwright.dev/']
     ])
     card('imports','Import własny','Pliki i dane zespołu',metric(f.manual,'sygnał','sygnałów','sygnały'),
       'Nabory dodane ręcznie · '+fmt(f.manualCalls),'manual',[

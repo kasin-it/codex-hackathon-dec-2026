@@ -22,6 +22,6 @@ A verified email establishes reachability. Keep outreach on hold until the inten
 ## Development and separate options
 
 - **[Vercel plugin](https://vercel.com/plugin).** Use in Codex for AI Gateway, Workflow and SDK guidance. Deployment credentials and account operations are separate.
-- **[E2E Inc](https://github.com/e2e-inc/e2e).** Optional for a plain-language test of a future review UI. Keep the existing Playwright checks and prioritize pipeline tests for revised decisions, expired calls, duplicate alerts and suppressed contacts.
+- **[E2E.com](https://e2e.com/)** runs the SDR flow on two Chromium viewports. The [test configuration](../e2e.config.ts) starts isolated local servers with synthetic leads. Playwright also covers live refresh, stale decisions and offline reports.
 - **[HeyReach](https://www.heyreach.io/).** Defer. It automates LinkedIn campaigns. The requested client alerts use email. The organizer’s first-month discount does not change the channel.
 - **[Viktor challenge](https://docs.viktor.com/viktor-gtm-challenge).** Separate employee LinkedIn demo with fictional people and conversations only. Use a replaceable mock connector, screen recipients, personalize replies, enforce limits and deduplication, allow intervention and stopping, and reach a Cal.com link in two or three messages. Submit the repo with a short README explaining reply ownership and the first bottleneck at 100 employees. Keep real grant leads out of this demo.

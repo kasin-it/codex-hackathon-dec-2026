@@ -43,3 +43,9 @@ On 19 December 2026 the team adopted the supplied Polish dashboard. Its workflow
 An SDR can accept, reject or restore a signal. [Neon](../../src/storage/005_reviews.sql) stores the latest decision for each workspace and signal key. Decisions apply only to the reviewed revision. The local cloud mirror and [MCP](../mcp.md) use the same decisions. Standalone HTML keeps decisions in browser storage. CRM handoff is manual via the copy button.
 
 Approving a signal never sends a message. The separate scheduled mail path requires an exact key, revision and Warsaw day in WATERFLOW_APPROVED_SEND, documented permission, verified role, a fresh clean scan and an unused delivery reservation. It remains disabled. The Resend simulator accepted one synthetic message. The inbound webhook remains unconfigured and has only been exercised with isolated fixtures.
+
+## Navigation, previews and releases
+
+On 19 December 2026 the owner requested separate dashboard pages, automatic polling and email previews without delivery. The hosted dashboard and trusted cloud mirror show the draft from the pipeline where available. Other supported signals can show suggested copy that never enters the delivery queue. The standalone export excludes these messages. The SDR guide uses a current signal from the queue.
+
+The owner requested pushes to main after project changes. Run the [project checks](../../README.md#checks-and-references), commit only the intended changes, push to main and check the resulting production deployment. The E2E.com and Playwright suites use synthetic or offline data.

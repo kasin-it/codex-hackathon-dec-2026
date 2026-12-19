@@ -13,7 +13,9 @@
     "dashboard": "node src/cli.ts dashboard && node src/dashboard/server.ts",
     "test": "node --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "e2e": "playwright test --config tests tests/*.spec.cjs --reporter=list",
+    "e2e": "npm run e2e:playwright && npm run e2e:waterflow",
+    "e2e:waterflow": "e2e run",
+    "e2e:playwright": "playwright test --config tests tests/*.spec.cjs --reporter=list",
     "mcp": "node src/mcp/server.ts"
   },
   "dependencies": {
@@ -30,8 +32,10 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@e2e-dev/web": "0.17.2",
     "@types/node": "^26.6.12",
     "@types/nodemailer": "^8.0.2",
+    "e2e": "0.26.1",
     "playwright": "^1.62.1",
     "typescript": "^7.1.2"
   },

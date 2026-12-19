@@ -1,0 +1,54 @@
+import { test, expect } from 'e2e'
+
+test.describe('Waterflow SDR',()=>{
+  const project='Warsztaty edukacyjne'
+  const org='Fundacja Próbna'
+
+  test('the graph opens only the filtered queue, then a linked brief and a read-only email',async({app,screen})=>{
+    await app.open('/dashboard')
+    const retry=screen.getByRole('link',/^Nie dostał dotacji/)
+    await expect(retry).toBeVisible()
+    await expect(screen.getByRole('searchbox','Szukaj sygnałów')).not.toBeVisible()
+    await retry.tap()
+    await expect(screen.getByRole('button','Bez dotacji · 1')).toBeVisible()
+    await expect(screen.getByRole('button','Wywiad o raportach')).not.toBeVisible()
+    await screen.getByRole('button',project).tap()
+    await expect(screen.getByRole('heading',org)).toBeVisible()
+    await screen.getByRole('link','Zobacz szkic maila').tap()
+
+    await expect(screen.getByRole('heading','Kolejna możliwość finansowania')).toBeVisible()
+    await expect(screen.getByText('Tylko podgląd · wysyłka wyłączona')).toBeVisible()
+    await expect(screen.getByRole('button','Kopiuj szkic')).toBeVisible()
+    await expect(screen.getByRole('button',/Wyślij/)).toHaveCount(0)
+  })
+
+  test('the podcast filter opens a research signal with a contact hold',async({app,screen})=>{
+    await app.open('/dashboard/instrukcja')
+    await screen.getByRole('link',/^Podcasty z ostatniego skanu/).tap()
+    await screen.getByRole('button','Wywiad o raportach').tap()
+
+    await expect(screen.getByRole('heading','Instytut Testowy')).toBeVisible()
+    await expect(screen.getByText('Kontakt wstrzymany')).toBeVisible()
+  })
+
+  test('qualification persists across page loads and undo restores the signal',async({app,screen})=>{
+    const route='/dashboard/sygnaly?filtr=pm'
+    await app.open(route)
+    await screen.getByRole('button','Akceptuj').tap()
+    await expect(screen.getByRole('button','Cofnij akceptację')).toBeVisible()
+    await app.open('/dashboard/leady')
+    await expect(screen.getByRole('heading','Firma Próbna')).toBeVisible()
+    await screen.getByRole('link','Historia i CRM').tap()
+    await expect(screen.getByText('Akceptacja sygnału')).toBeVisible()
+    await screen.getByRole('link','Wróć do briefu').tap()
+    await screen.getByRole('button','Cofnij akceptację').tap()
+
+    await expect(screen.getByRole('button','Kierownik projektu grantowego')).toBeVisible()
+  })
+
+  test('provider inventory remains visible when a demo has no usage metrics',async({app,screen})=>{
+    await app.open('/dashboard/narzedzia')
+    for(const name of ['Zynt','Loopster','BetterContact','Resend','E2E.com i Playwright'])
+      await expect(screen.getByRole('heading',name)).toBeVisible()
+  })
+})

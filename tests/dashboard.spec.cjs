@@ -206,7 +206,7 @@ test('server review applies to one revision and a conflict never removes the new
 test('all provider cards stay visible without metrics and warn about unavailable integrations',async({page})=>{
   await hosted(page)
   await page.locator('#pages [data-page=narzedzia]').click()
-  await expect(page.locator('[data-vendor]')).toHaveCount(19)
+  await expect(page.locator('[data-vendor]')).toHaveCount(20)
   for(const name of ['loopster','bettercontact','zynt','inbound','resend','schedule','media','storage'])
     await expect(page.locator('[data-vendor='+name+']')).toBeVisible()
   await page.locator('[data-vendor=loopster] summary').click()
