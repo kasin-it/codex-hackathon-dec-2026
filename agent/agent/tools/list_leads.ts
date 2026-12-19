@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { requireAccess } from '../../lib/auth.ts'
 
 export default defineTool({
-  description: 'List saved candidates. Filter by award, retry, intent, alert, monitor, jobs, podcasts, contacts or an organization, project or ID.',
+  description: 'List saved candidates. Filter by award, retry, intent, alert, monitor, jobs, loopster, podcasts, contacts, bettercontact or an organization, project or ID.',
   inputSchema: z.strictObject({ query: z.string().trim().max(120).optional() }),
   async execute(input, ctx) {
     requireAccess(ctx.session.auth.current)

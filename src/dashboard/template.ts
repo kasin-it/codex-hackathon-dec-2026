@@ -155,13 +155,42 @@ header{height:74px;padding:0 var(--gap);background:radial-gradient(1100px 450px 
 .sources summary,.logout{padding:9px 16px;border:1px solid #ffffff44;border-radius:99px;color:white;font-weight:650}
 .sources summary{display:flex;gap:8px;align-items:center;list-style:none}
 .sources summary::-webkit-details-marker{display:none}
-.sources[open] .i{transform:rotate(180deg)}
+.sources[open] summary .i{transform:rotate(180deg)}
 .sources summary:hover,.logout:hover,.sources[open] summary{background:#ffffff16}
-.sourceSheet{position:absolute;z-index:5;right:var(--gap);top:63px;color:var(--ink);width:min(360px,92vw);background:white;border:1px solid var(--line);border-radius:20px;padding:21px;box-shadow:0 12px 44px #13202d30;max-height:70vh;overflow:auto}
+#scanHint{color:#68e3e9}
+#scanHint[data-tone=warning],#scanHint[data-tone=failed]{color:#ffd39e}
+#scanHint:empty{display:none}
+.sourceSheet{position:absolute;z-index:5;right:var(--gap);top:63px;color:var(--ink);width:min(485px,calc(100vw - 24px));background:white;border:1px solid var(--line);border-radius:20px;padding:21px;box-shadow:0 12px 44px #13202d30;max-height:calc(100dvh - 84px);overflow:auto;overscroll-behavior:contain}
 .sourceSheet h2{font-size:20px}
-.sourceSheet>p{font-size:12px;font-weight:500;color:var(--sub);margin-top:7px}
+.sourceSheet p,.sourceSheet small{font-size:12px;font-weight:500;color:var(--sub);margin-top:5px}
+.sourceSheet .line{flex-wrap:wrap}
+#refresh{display:flex;align-items:center;gap:6px;color:var(--blue);font-size:13px;font-weight:650;padding:7px;margin:-4px}
+#refresh:hover{text-decoration:underline}
+#refresh[aria-busy=true]{color:var(--sub)}
+#refresh .i{width:15px;height:15px}
+#scan{padding-bottom:18px;border-bottom:1px solid var(--line);margin-bottom:18px}
+#scan h3{margin-top:15px;font-size:16px;letter-spacing:-.02em;color:var(--status)}
+[data-tone=running]{--status:#176391}
+[data-tone=complete]{--status:#0b7560}
+[data-tone=warning]{--status:#915100}
+[data-tone=failed]{--status:#ab3e4c}
+[data-tone=disabled],[data-tone=waiting]{--status:#54687d}
+#stages{list-style:none;padding:0;display:grid;gap:14px;margin-top:16px}
+#stages li{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:2px 8px;align-items:baseline;font-size:13px;overflow-wrap:anywhere}
+#stages .i{width:17px;height:17px;align-self:start;margin-top:1px;color:var(--status)}
+#stages small{grid-column:2/-1;margin:0}
+#stages .stageState{text-align:right;font-size:12px;color:var(--status);font-weight:680}
+#stages progress{grid-column:2/-1;height:6px;margin-top:4px;width:100%;accent-color:var(--blue);border:0;border-radius:4px;overflow:hidden;background:#e0eaf3}
+#stages progress::-webkit-progress-bar{background:#e0eaf3}
+#stages progress::-webkit-progress-value{background:var(--blue)}
+#stages progress::-moz-progress-bar{background:var(--blue)}
+#checkStatus{margin-top:9px}
+#checkStatus[data-error=true]{color:#ab3e4c}
+#saved h3{font-size:16px;margin-top:12px}
 #sources{margin:12px 0}
 #sources p{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)}
+#sources p b{margin-left:10px;color:var(--ink);white-space:nowrap}
+#sources h4{margin:15px 0 0;font-size:13px}
 #banner{padding:8px 20px;background:#fff2d6;color:#774000;overflow-wrap:anywhere;max-height:20vh;overflow:auto}
 main{flex:1;min-height:0;display:grid;grid-template-columns:var(--nav) minmax(0,1fr) minmax(390px,41%);overflow:hidden}
 main>*{min-width:0;min-height:0}
@@ -242,6 +271,8 @@ blockquote{border-left:3px solid var(--cyan);padding-left:12px;font-size:13px;co
 .block li+li{margin-top:5px}
 .block li::marker{color:#b98036}
 .contact .notes{margin-bottom:8px}
+.contact .candidate{margin:10px 0;padding-left:12px;border-left:3px solid var(--cyan);font-size:13px;overflow-wrap:anywhere}
+.candidate b{display:block;color:var(--sub);font-size:12px;margin-bottom:3px}
 .holds:last-of-type{border-bottom:0}
 .contactList:not(:empty){border-top:1px solid var(--line);margin:0 var(--gap)}
 .contactList .block{margin:0}
@@ -277,7 +308,7 @@ blockquote{border-left:3px solid var(--cyan);padding-left:12px;font-size:13px;co
   .mode .i{width:14px;height:14px}
   .sources summary,.logout{font-size:12px;padding:8px 11px}
   .sources summary .i{width:14px;height:14px}
-  .sourceSheet{top:100%;right:12px}
+  .sourceSheet{top:100%;right:12px;padding:16px;max-height:calc(100dvh - 125px)}
   header{position:relative;z-index:3}
   #banner{font-size:12px;padding:6px 13px}
   main{grid-template-columns:minmax(0,1fr)}
@@ -300,7 +331,9 @@ blockquote{border-left:3px solid var(--cyan);padding-left:12px;font-size:13px;co
   .next img{width:90px;right:1px}
 }
 @media(max-width:470px){
-  .sync{width:100%}.sync .inline{margin-right:auto}.sources summary,.logout{padding:7px 10px}
+  .sync{width:100%;flex-wrap:wrap}.sync .inline{margin-right:auto}.sources summary,.logout{padding:7px 10px}
+  .sources summary{display:grid;grid-template-columns:1fr auto;gap:0 4px;line-height:1.3}
+  #scanHint{grid-row:2;grid-column:1/-1;font-size:11px}
   .next img{top:auto;bottom:-24px;transform:none}
 }
 @media(max-height:520px){
@@ -321,10 +354,21 @@ blockquote{border-left:3px solid var(--cyan);padding-left:12px;font-size:13px;co
   <div class="sync">
     <div class="inline"><div class="mode" id="mode"></div><time id="stamp"></time></div>
     <details class="sources">
-      <summary>Źródła <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
-      <div class="sourceSheet"><h2>Dane ze skanu</h2><p id="fresh"></p>
-        <div id="sources"></div>
-        <p>Jedna organizacja może wystąpić w kilku źródłach. Lista uwzględnia najnowszą decyzję w sprawie wniosku.</p>
+      <summary><span>Źródła</span><span id="scanHint" role="status"></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+      <div class="sourceSheet" role="region" aria-label="Źródła i przebieg skanu" tabindex="0">
+        <div class="line"><h2>Aktywność źródeł</h2><button id="refresh" hidden>Odśwież</button></div>
+        <p id="checkStatus" hidden></p>
+        <section id="scan" hidden>
+          <h3 id="runTitle"></h3>
+          <p id="runTime"></p>
+          <p id="runNote"></p>
+          <ul id="stages" aria-label="Etapy skanu"></ul>
+        </section>
+        <section id="saved">
+          <h3>Wyniki widoczne na liście</h3><p id="fresh"></p>
+          <div id="sources"></div>
+          <p>Jedna organizacja może wystąpić w kilku źródłach. Lista uwzględnia najnowszą decyzję w sprawie wniosku.</p>
+        </section>
       </div>
     </details>
   </div>
@@ -371,11 +415,11 @@ const $ = id => document.getElementById(id)
 const data = JSON.parse($('waterflow-data').textContent)
 const today = new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Warsaw'}).format(new Date())
 data.stale ||= data.day!==today
-const {rows,clients} = data
-const profiles = new Map(clients.map(p=>[p.id,p]))
+let {rows,clients,activity} = data
+let profiles,searchIndex
 const lanes = {
   all:'Wszystkie', award:'Dofinansowanie', retry:'Po odmowie',
-  intent:'Plany złożenia wniosku', alert:'Nowe nabory', monitor:'Obserwacja',jobs:'Rekrutacje',podcasts:'Podcasty',contacts:'Z kontaktem'
+  intent:'Plany złożenia wniosku', alert:'Nowe nabory', monitor:'Obserwacja',jobs:'Rekrutacje',podcasts:'Podcasty',contacts:'Z kontaktem',loopster:'Loopster',bettercontact:'BetterContact'
 }
 const kinds = {
   signed:'Podpisana umowa',selected:'Projekt wybrany',rejected:'Odmowa',
@@ -400,7 +444,12 @@ const icons = {
   profile:'M2 9 12 3l10 6zM3 21h18M5 18V12M10 18V12M15 18V12M20 18V12',
   link:'M8 16 20 4M11 4h9v9M6 5H4v15h15v-3',
   hold:'M8 8v8m8-8v8M22 12A10 10 0 1 1 2 12 10 10 0 1 1 22 12',
-  back:'M20 12H4m7-7-7 7 7 7'
+  back:'M20 12H4m7-7-7 7 7 7',
+  refresh:'M20 10a8 8 0 0 0-14-4L3 9m0-5v5h5m-4 5a8 8 0 0 0 14 4l3-3m0 5v-5h-5',
+  warning:'M12 3 2 21h20L12 3 M12 9v5 M12 17v.2',
+  waiting:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2',
+  disabled:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M8 12h8',
+  failed:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M8 8l8 8 M8 16l8-8'
 }
 function el(tag,css,...children){
   const node=document.createElement(tag)
@@ -423,33 +472,101 @@ const date = day=>new Date(day+'T00:00:00Z').toLocaleDateString('pl-PL',{day:'nu
 const labels = keys=>keys.map(k=>Object.hasOwn(topics,k)?topics[k]:k).join(', ')
 const urgent = row=>row.signal?.expires || row.call?.deadline
 function belongs(row,id){
+  if(id==='loopster')return row.signal?.id.startsWith('job:loopster:')
+  if(id==='bettercontact')return row.contacts?.some(c=>c.provider==='BetterContact'&&c.candidate)
   if(id==='contacts')return !!row.contacts?.length
   if(id==='jobs')return row.signal?.id.startsWith('job:')||row.signal?.url.startsWith('https://bldg.pl/kariera/')
   if(id==='podcasts')return row.signal?.id.startsWith('podcast:')
   return id==='all'||row.lane===id
 }
-const flag = row=>el('span','flag',icon(belongs(row,'jobs')?'jobs':belongs(row,'podcasts')?'podcasts':row.lane),belongs(row,'jobs')?'Rekrutacja':belongs(row,'podcasts')?'Podcast':row.lane==='monitor'?'Obserwacja':row.lane==='alert'?'Nowy nabór':kinds[row.signal.kind])
+function flag(row){
+  if(belongs(row,'jobs'))return el('span','flag',icon('jobs'),row.signal.id.startsWith('job:loopster:')?'Loopster · rekrutacja':'Rekrutacja')
+  if(belongs(row,'podcasts'))return el('span','flag',icon('podcasts'),'Podcast')
+  return el('span','flag',icon(row.lane),row.lane==='monitor'?'Obserwacja':row.lane==='alert'?'Nowy nabór':kinds[row.signal.kind])
+}
 const normalize = str=>str.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replaceAll('ł','l')
-const searchIndex = new Map(rows.map(r=>[r,normalize([r.org,r.signal?.title,r.signal?.applicationId,r.call?.title].join(' '))]))
 let lane='all',client=null,active=null,filtered=[],visible=0
-$('mode').append(icon(data.failed.length||data.stale?'hold':'award'),{live:'Ostatni skan',demo:'Dane demonstracyjne',offline:'Import lokalny'}[data.mode])
-$('mode').classList.toggle('warn',Boolean(data.failed.length||data.stale))
-$('stamp').textContent=date(data.day)
-$('stamp').dateTime=data.day
-const scanTime=new Date(data.created).toLocaleTimeString('pl-PL',{timeZone:'Europe/Warsaw',hour:'2-digit',minute:'2-digit'})
-if(data.mode!=='demo')$('stamp').append(', '+scanTime)
-$('fresh').textContent=$('mode').textContent+' '+$('stamp').textContent+(data.mode==='demo'?'':' czasu polskiego')+'.'
 const sourceMenu=document.querySelector('.sources')
 document.addEventListener('click',e=>{if(!sourceMenu.contains(e.target))sourceMenu.open=false})
 $('back').prepend(icon('back'))
-const warnings=[]
-if(data.stale)warnings.push('Dane archiwalne. Sprawdź najnowszy skan przed podjęciem decyzji.')
-if(data.failed.length)warnings.push('Niepełny skan. Brak danych z następujących źródeł — '+data.failed.join(', ')+'.')
-$('banner').hidden=!warnings.length
-$('banner').textContent=warnings.join(' ')
-const names={podcasts:'Podcasty',jobs:'Oferty pracy',contacts:'Kontakty',decisions:'Decyzje',signed:'Podpisane umowy',calls:'Nabory',intent:'Ogłoszenia'}
-for(const [k,n] of Object.entries(data.counts))$('sources').append(el('p','',names[k]||k,el('b','',fmt(n))))
-sourceMenu.hidden=!$('sources').childElementCount
+const clock=(stamp,seconds=false)=>new Date(stamp).toLocaleTimeString('pl-PL',{timeZone:'Europe/Warsaw',hour:'2-digit',minute:'2-digit',second:seconds?'2-digit':undefined})
+const sourceNames={
+  decisions:'Decyzje',signed:'Podpisane umowy',calls:'Nabory',intent:'Nabory partnerów i oferty BLDG',jobs:'Oferty z pozostałych stron karier',
+  loopster:'Oferty z Loopster po filtrach',podcasts:'Odcinki podcastów',contacts:'Kontakty z katalogów',
+  bettercontact:'Adresy z BetterContact do weryfikacji',save:'Zapis wyników'
+}
+const processingNames={
+  loopsterLeft:'Loopster · pozostałe pobrania',bettercontactLeft:'BetterContact · pozostałe wyszukiwania',
+  podcastLeft:'Pozostały czas w pilotażu (min)',podcastPublished:'Transkrypcje wydawcy',podcastTranscribed:'Transkrypcje automatyczne',podcastPending:'Odcinki w kolejce',
+  podcastChunks:'Przetworzone fragmenty',podcastBudget:'Dzienny limit transkrypcji (min)',
+  loopsterAvailable:'Loopster · szacowana liczba ofert przed weryfikacją',
+  bettercontactEligible:'BetterContact · osoby spełniające kryteria',bettercontactPending:'BetterContact · oczekujące wyniki'
+}
+let warnings=[]
+function savedResults(){
+  const warn=data.failed.length||data.stale
+  $('mode').replaceChildren(icon(warn?'hold':'award'),{live:'Zapisany skan',demo:'Dane demonstracyjne',offline:'Import lokalny'}[data.mode])
+  $('mode').classList.toggle('warn',Boolean(warn))
+  $('stamp').textContent=date(data.day)
+  $('stamp').dateTime=data.day
+  if(data.mode!=='demo')$('stamp').append(', '+clock(data.created))
+  $('fresh').textContent=$('mode').textContent+' '+$('stamp').textContent+(data.mode==='demo'?'':' czasu polskiego')+'.'
+  warnings=[]
+  if(data.stale)warnings.push('Dane archiwalne. Sprawdź najnowszy skan przed podjęciem decyzji.')
+  if(data.failed.length)warnings.push('Ostrzeżenia ze skanu — '+data.failed.map(id=>Object.hasOwn(sourceNames,id)?sourceNames[id]:id).join(', ')+'.')
+  $('banner').hidden=!warnings.length
+  $('banner').textContent=warnings.join(' ')
+  $('sources').replaceChildren()
+  function counts(names,heading){
+    const values=Object.entries(names).filter(([id])=>Number.isFinite(data.counts[id]))
+    if(values.length&&heading)$('sources').append(el('h4','',heading))
+    for(const [id,label] of values)$('sources').append(el('p','',label,el('b','',fmt(data.counts[id]))))
+  }
+  counts(sourceNames)
+  counts(processingNames,'Przetwarzanie i limity')
+  $('saved').hidden=!$('sources').childElementCount
+}
+const stageNames={complete:'Gotowe',running:'W toku',waiting:'Czeka',failed:'Błąd',warning:'Uwaga',disabled:'Wyłączone'}
+function showActivity(run){
+  activity=run
+  const hint=$('scanHint')
+  $('scan').hidden=!run
+  sourceMenu.hidden=!run&&!data.hosted&&$('saved').hidden
+  if(!run){
+    hint.textContent=''
+    return
+  }
+  const failed=run.state==='failed'
+  const running=run.state==='running'
+  const issues=run.stages.filter(s=>s.state==='warning'||s.state==='failed').length
+  const done=run.stages.filter(s=>s.state==='complete').length+issues
+  const total=run.stages.filter(s=>s.state!=='disabled').length
+  const tone=failed?'failed':issues?'warning':run.state
+  hint.dataset.tone=$('scan').dataset.tone=tone
+  const progress=total?' '+done+'/'+total:''
+  const status=running?'Skan'+progress:failed?'Błąd':issues?'Uwagi ('+issues+')':'Gotowe'
+  if(hint.textContent!==status)hint.textContent=status
+  $('runTitle').textContent=running?'Skan w toku'+progress:failed?'Skan przerwany':issues?'Skan zakończony z uwagami':'Skan zakończony'
+  const start=new Date(run.started).toLocaleDateString('pl-PL',{timeZone:'Europe/Warsaw',day:'numeric',month:'short'})
+  $('runTime').textContent=start+', start '+clock(run.started,true)+' · '+(running?'aktualizacja ':'koniec ')+clock(run.updated,true)
+  $('runNote').textContent=running?(data.hosted?'Do czasu zapisu nowych danych lista pokazuje poprzednie wyniki.':'To zapis stanu z chwili wygenerowania pliku.'):failed?'Poprzednie wyniki pozostały na liście. Sprawdź przerwany etap.':''
+  $('stages').replaceChildren(...run.stages.map(stage=>{
+    const label=el('strong','',stage.label)
+    const numbers=Number.isFinite(stage.count)?fmt(stage.count)+(Number.isFinite(stage.total)?' / '+fmt(stage.total):''):''
+    const state=el('span','stageState',[stageNames[stage.state],numbers].filter(Boolean).join(' · '))
+    const item=el('li','',icon(stage.state==='complete'?'award':stage.state==='running'?'refresh':stage.state),label,state)
+    item.dataset.tone=stage.state
+    if(stage.detail)item.append(el('small','',stage.detail))
+    if(stage.total>0&&stage.count>=0&&stage.count<=stage.total){
+      const bar=el('progress','')
+      bar.max=stage.total
+      bar.value=stage.count
+      bar.setAttribute('aria-label',stage.label)
+      item.append(bar)
+    }
+    return item
+  }))
+}
 function select(l,p){
   lane=l
   client=p
@@ -457,36 +574,45 @@ function select(l,p){
   $('changed').checked=false
   render()
 }
-let mobileGroup=$('views')
-function group(label){
-  mobileGroup=el('optgroup','')
-  mobileGroup.label=label
-  $('views').append(mobileGroup)
-}
-for(const [id,title] of Object.entries(lanes)){
-  if(id==='award'||id==='jobs'){
-    const label=id==='award'?'Ścieżki grantowe':'Dodatkowe filtry'
-    $('lanes').append(el('h2','',label))
-    group(label)
+function filters(){
+  profiles=new Map(clients.map(p=>[p.id,p]))
+  searchIndex=new Map(rows.map(r=>[r,normalize([r.org,r.signal?.title,r.signal?.applicationId,r.call?.title].join(' '))]))
+  $('views').replaceChildren()
+  $('lanes').replaceChildren()
+  $('profiles').replaceChildren()
+  let mobileGroup=$('views')
+  function group(label){
+    mobileGroup=el('optgroup','')
+    mobileGroup.label=label
+    $('views').append(mobileGroup)
   }
-  const count=rows.filter(r=>belongs(r,id)).length
-  const b=el('button','filter',icon(id),title,el('span','num',fmt(count)))
-  b.dataset.lane=id
-  b.onclick=()=>select(id,null)
-  $('lanes').append(b)
-  mobileGroup.append(new Option(title+' ('+fmt(count)+')',id))
-}
-$('watch').hidden=!clients.length
-if(clients.length)group('Obserwowane profile')
-for(const p of clients){
-  const count=rows.filter(r=>r.clientId===p.id).length
-  const name=el('span','',p.org)
-  if(p.pilot)name.append(el('small','','Pilotaż'))
-  const b=el('button','profile',icon('profile'),name,el('span','num',fmt(count)))
-  b.dataset.client=p.id
-  b.onclick=()=>select('all',p)
-  $('profiles').append(b)
-  mobileGroup.append(new Option(p.org+(p.pilot?' – pilotaż':'')+' ('+fmt(count)+')',p.id))
+  for(const [id,title] of Object.entries(lanes)){
+    if(id==='award'||id==='jobs'){
+      const label=id==='award'?'Ścieżki grantowe':'Dodatkowe filtry'
+      $('lanes').append(el('h2','',label))
+      group(label)
+    }
+    const count=rows.filter(r=>belongs(r,id)).length
+    if(!count&&(id==='bettercontact'||id==='loopster'))continue
+    const symbol=id==='bettercontact'?'contacts':id==='loopster'?'jobs':id
+    const b=el('button','filter',icon(symbol),title,el('span','num',fmt(count)))
+    b.dataset.lane=id
+    b.onclick=()=>select(id,null)
+    $('lanes').append(b)
+    mobileGroup.append(new Option(title+' ('+fmt(count)+')',id))
+  }
+  $('watch').hidden=!clients.length
+  if(clients.length)group('Obserwowane profile')
+  for(const p of clients){
+    const count=rows.filter(r=>r.clientId===p.id).length
+    const name=el('span','',p.org)
+    if(p.pilot)name.append(el('small','','Pilotaż'))
+    const b=el('button','profile',icon('profile'),name,el('span','num',fmt(count)))
+    b.dataset.client=p.id
+    b.onclick=()=>select('all',p)
+    $('profiles').append(b)
+    mobileGroup.append(new Option(p.org+(p.pilot?' – pilotaż':'')+' ('+fmt(count)+')',p.id))
+  }
 }
 $('views').onchange=()=>{
   const id=$('views').value
@@ -534,6 +660,13 @@ function source(record,call){
     fact('Wnioskodawcy',labels(record.audience||[]))
     fact('Region',record.regions?.join(', '))
   }else{
+    if(record.id.startsWith('job:loopster:'))fact('Źródło oferty','Loopster')
+    if(record.id.startsWith('podcast:')){
+      if(record.evidence.includes('Transkrypcja automatyczna częściowa'))fact('Materiał','Opis i fragment transkrypcji automatycznej')
+      else if(record.evidence.includes('Transkrypcja automatyczna'))fact('Materiał','Opis i transkrypcja automatyczna')
+      else if(record.evidence.startsWith('PCSS Talks · opis odcinka'))fact('Materiał','Opis odcinka')
+      else if(record.evidence.startsWith('Radio Naukowe ·'))fact('Materiał','Transkrypcja wydawcy')
+    }
     fact('Data sygnału',record.at&&date(record.at))
     fact(record.kind==='context'?'Termin rekrutacji':'Termin dla partnerów',record.expires&&date(record.expires))
     fact('Nr wniosku',record.applicationId)
@@ -577,6 +710,9 @@ function show(row){
     const info=el('section','block contact',el('h3','',icon('contacts'),'Kontakt do weryfikacji'))
     if(candidate.contact)info.append(el('p','subject',candidate.contact))
     info.append(el('p','notes',[candidate.role,candidate.email,candidate.phone].filter(Boolean).join(' · ')))
+    if(candidate.provider==='BetterContact'&&candidate.candidate){
+      info.append(el('p','candidate',el('b','','BetterContact · do weryfikacji'),candidate.candidate))
+    }
     if(/^https?:\/\//i.test(candidate.url)){
       const a=el('a','','Źródło kontaktu',icon('link'))
       a.href=candidate.url
@@ -707,32 +843,94 @@ document.addEventListener('keydown',e=>{
     $('search').focus()
   }
 })
+filters()
+savedResults()
+showActivity(activity)
 render()
 if(data.hosted){
   const logout=el('button','logout','Wyloguj')
   logout.onclick=async()=>{await fetch('/dashboard/logout',{method:'POST'});location.reload()}
   if(!data.localVersion)sourceMenu.after(logout)
+  // Keep the search, filters, selected record and reader position in this tab.
+  // Never run scripts or inject HTML fetched from an updated dashboard.
+  async function loadResults(){
+    const response=await fetch('/dashboard',{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(20000)})
+    if(!response.ok)throw Error()
+    const html=await response.text()
+    const text=html.match(/<script type="application\/json" id="waterflow-data">([\s\S]*?)<\/script>/)?.[1]
+    if(!text)throw Error()
+    const next=JSON.parse(text)
+    if(!next.hosted||!Array.isArray(next.rows)||!Array.isArray(next.clients))throw Error()
+    const selected=active?.key
+    const reading=document.querySelector('main').classList.contains('reading')
+    const listTop=$('list').scrollTop,detailTop=$('detail').scrollTop
+    const focused=document.activeElement.dataset
+    Object.assign(data,next)
+    rows=data.rows
+    clients=data.clients
+    if(client)client=clients.find(p=>p.org===client.org&&p.id===client.id)||clients.find(p=>p.org===client.org)||null
+    filters()
+    savedResults()
+    render()
+    const index=filtered.findIndex(row=>row.key===selected)
+    if(index>=0){
+      while(visible<=index)more()
+      show(filtered[index])
+      if(reading)document.querySelector('main').classList.add('reading')
+      $('list').scrollTop=listTop
+      $('detail').scrollTop=detailTop
+    }
+    if(focused.key||focused.lane||focused.client){
+      const target=focused.key?'#results button[aria-pressed=true]':'nav button[aria-pressed=true]'
+      document.querySelector(target)?.focus({preventScroll:true})
+    }
+  }
+  let busy=false,timer
+  function schedule(){
+    clearTimeout(timer)
+    const interval=sourceMenu.open||activity?.state==='running'?5000:data.localVersion?10000:30000
+    if(!document.hidden)timer=setTimeout(check,interval)
+  }
   async function check(){
-    if(document.hidden)return
+    if(document.hidden||busy)return
+    clearTimeout(timer)
+    busy=true
+    $('refresh').setAttribute('aria-busy','true')
+    $('checkStatus').hidden=false
     try{
-      const response=await fetch('/dashboard/version',{cache:'no-store',redirect:'error'})
+      const response=await fetch('/dashboard/version',{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)})
       if(response.status===401){location.reload();return}
       if(!response.ok)throw Error()
       const current=await response.json()
-      if((data.localVersion?current.version!==data.localVersion:current.created!==data.created)||current.day!==today)location.reload()
-      else if($('banner').dataset.offline){
+      if(current.day!==today){location.reload();return}
+      const changed=data.localVersion?current.version!==data.localVersion:current.created!==data.created
+      if(changed&&current.activity?.state!=='running')await loadResults()
+      showActivity(current.activity)
+      $('checkStatus').dataset.error='false'
+      $('checkStatus').textContent='Sprawdzono o '+clock(Date.now(),true)+' czasu polskiego'
+      if($('banner').dataset.offline){
         delete $('banner').dataset.offline
         $('banner').hidden=!warnings.length
         $('banner').textContent=warnings.join(' ')
       }
     }catch{
+      $('checkStatus').dataset.error='true'
+      $('checkStatus').textContent='Brak połączenia. Widoczny jest ostatni znany stan.'
       $('banner').hidden=false
       $('banner').dataset.offline='1'
       $('banner').textContent=[...warnings,'Nie można sprawdzić aktualizacji. Wyświetlam ostatni odczyt.'].join(' ')
+    }finally{
+      busy=false
+      $('refresh').setAttribute('aria-busy','false')
+      schedule()
     }
   }
-  setInterval(check,data.localVersion?10000:120000)
+  $('refresh').hidden=false
+  $('refresh').prepend(icon('refresh'))
+  $('refresh').onclick=check
+  sourceMenu.ontoggle=()=>sourceMenu.open?check():schedule()
   document.addEventListener('visibilitychange',check)
+  schedule()
 }
 </script>
 </body>

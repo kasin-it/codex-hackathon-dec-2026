@@ -39,3 +39,13 @@ test('dashboard keeps evidence inert and excludes contact, consent, client IDs a
   assert.equal(payload.rows[0].clientId,payload.clients[0].id)
   assert.equal(payload.stale,true)
 })
+
+test('dashboard publishes only the visible fields of each scan stage',async()=>{
+  const {dashboardActivity}=await import('../src/dashboard/render.ts')
+  const now=new Date().toISOString()
+  const stage={id:'loopster',label:'Loopster',state:'running' as const,count:0,updated:now,credential:'never-public'}
+  const activity=dashboardActivity({state:'running',started:now,updated:now,stages:[stage]})
+  assert.equal(activity?.stages[0].count,0)
+  assert.doesNotMatch(JSON.stringify(activity),/never-public/)
+  assert.equal(dashboardActivity(undefined),undefined)
+})

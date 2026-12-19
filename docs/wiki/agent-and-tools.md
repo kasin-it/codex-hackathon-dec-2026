@@ -12,6 +12,12 @@ On 19 December 2026 the owner authorized connecting [the hackathon repository](h
 
 The hackathon environments share a free Frankfurt Neon database and a private Frankfurt Blob store. The agent uses distinct workspace names (`waterflow-dev`, `waterflow-prod`) and signing keys. These workspaces share storage credentials. Separate resources are needed for teams that do not trust each other. Preview deployments have no storage credentials.
 
-On 19 December 2026 the owner requested recurring scans and a dashboard synchronized with the agent. The production watchlist runs weekdays at 08:00 Europe/Warsaw. The [read-only dashboard](https://waterflow-gtm.vercel.app/dashboard) displays the latest saved agent snapshot. Scheduled runs collect public directory contacts and published podcast evidence. Full audio archives and automatic subtitles stay local. Paid contact lookups and email delivery remain separate manual actions.
+On 19 December 2026 the owner requested recurring scans and a dashboard synchronized with the agent. The production watchlist runs weekdays at 08:00 Europe/Warsaw. The [read-only dashboard](https://waterflow-gtm.vercel.app/dashboard) displays the latest saved agent snapshot. Scheduled runs collect public directory contacts and published podcast evidence. The full audio archive and subtitle files stay local. Email delivery remains a separate manual action.
+
+## Scheduled provider pilot
+
+On 19 December 2026 the owner authorized cumulative limits of 25 Loopster job records, 5 BetterContact work-email lookups and 60 minutes of audio through existing credits or OpenAI BYOK. Zynt and outreach are on hold. We chose to fetch up to 10 jobs initially and 5 on subsequent days with new results. New audio is limited to 10 rounded minutes per Warsaw day. Each reservation in [Neon](../../src/storage/002_scan_operations.sql) counts even if the outcome is uncertain. Reconcile such calls before changing limits.
+
+Only named staff whose project-office role is confirmed in a current public directory qualify for automatic lookup. The private dashboard marks same-domain deliverable addresses as candidates. It leaves client profiles and permissions unchanged. [Loopster jobs](../loopster.md) stay in monitoring. [Podcast evidence](../podcasts.md) includes at most one short automatic excerpt per PCSS recording, with a timestamp for review.
 
 [Decision log](index.md) · [Four grant paths](grant-paths.md) · [Contact and delivery](outreach.md)

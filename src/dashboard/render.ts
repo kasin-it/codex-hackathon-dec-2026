@@ -1,9 +1,25 @@
 import { template } from './template.ts'
 import { warsawDay, type Input, type Lead } from '../pipeline.ts'
 
+export type DashboardActivity = {
+  state:'running'|'complete'|'failed', started:string, updated:string,
+  stages:Array<{
+    id:string, label:string, state:'waiting'|'running'|'complete'|'warning'|'failed'|'disabled',
+    count?:number, total?:number, detail?:string, updated:string
+  }>
+}
+
 export type Queue = {
   mode: 'demo'|'live'|'offline', day:string, created:string, failed:string[],
-  counts:Record<string,number>, rows:Lead[], data:Input, changedKeys?:string[], warnings?:string[]
+  counts:Record<string,number>, rows:Lead[], data:Input, changedKeys?:string[], warnings?:string[],
+  activity?:DashboardActivity
+}
+
+export function dashboardActivity(activity?:DashboardActivity) {
+  if(!activity)return
+  const {state,started,updated,stages}=activity
+  return {state,started,updated,stages:stages.map(({id,label,state,count,total,detail,updated})=>
+    ({id,label,state,count,total,detail,updated}))}
 }
 
 // Deliberately project only fields needed by the viewer. Client IDs can be
@@ -12,7 +28,7 @@ export function dashboardData(batch:Queue, outdated:boolean, attempted?:(row:Lea
   const handles=new Map(batch.data.clients.map((p,i)=>[p.id,'profile-'+i]))
   const changed=new Set(batch.changedKeys)
   return {
-    mode:batch.mode, day:batch.day, created:batch.created,
+    mode:batch.mode, day:batch.day, created:batch.created, activity:dashboardActivity(batch.activity),
     stale:outdated || batch.day!==warsawDay(), failed:[...batch.failed,...(batch.warnings??[])], counts:batch.counts,
     clients:batch.data.clients.map(p=>({
       id:handles.get(p.id), org:p.org, pilot:!!p.pilot, alerts:p.alerts,

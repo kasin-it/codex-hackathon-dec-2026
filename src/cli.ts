@@ -1,3 +1,4 @@
+import { startActivity,readActivity } from './activity.ts'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, existsSync, renameSync, writeFileSync, rmSync } from 'node:fs'
 import { join,resolve } from 'node:path'
@@ -59,6 +60,11 @@ function changes(mode:Batch['mode'],rows:Lead[],previous?:Batch){
   return {changedKeys,seenAlerts}
 }
 async function scan(mode:Batch['mode']){
+  const activity=mode==='live'?startActivity(new Date().toISOString(),root):undefined
+  try{return await runScan(mode,activity)}
+  catch(e){await activity?.finish(false);throw e}
+}
+async function runScan(mode:Batch['mode'],activity?:ReturnType<typeof startActivity>){
   mkdirSync(root,{recursive:true,mode:0o700})
   // Invalidate delivery before reading settings or contacting remote sources.
   // Failed and interrupted runs leave the previous queue readable but unsendable.
@@ -66,7 +72,7 @@ async function scan(mode:Batch['mode']){
   if(scanId)replaceFile(latestScan,scanId)
   const input=mode==='demo'?loadInput('fixtures/demo.json'):settings()
   const day=mode==='demo'?'2026-12-19':warsawDay()
-  const {data,failed,counts,contacts,warnings}=mode==='live'?await collect(input,process.env.WATERFLOW_ARCHIVE_AUDIO!=='0'):{data:input,failed:[],counts:{},contacts:directory(),warnings:[]}
+  const {data,failed,counts,contacts,warnings}=mode==='live'?await collect(input,process.env.WATERFLOW_ARCHIVE_AUDIO!=='0',{update:activity?.update}):{data:input,failed:[],counts:{},contacts:directory(),warnings:[]}
   if(mode==='live' && process.env.WATERFLOW_ARCHIVE_AUDIO!=='0' && !process.env.VERCEL &&
     (process.env.WATERFLOW_WHISPER_MODEL||existsSync(join(root,'models','ggml-base.bin')))){
     try{
@@ -74,6 +80,7 @@ async function scan(mode:Batch['mode']){
       await transcribeLocal(root)
     }catch{warnings.push('podcasts.transcription')}
   }
+  activity?.update('save','running')
   const rows=buildQueue(data,contacts,day)
   const target=mode==='demo'?join(root,'demo.json'):file
   const previous=existsSync(target)?JSON.parse(readFileSync(target,'utf8')) as Batch:undefined
@@ -83,6 +90,7 @@ async function scan(mode:Batch['mode']){
   if(scanId&&!isLatest(scanId))throw Error('Superseded by another live scan')
   replaceFile(dest,JSON.stringify(batch,null,2))
   if(scanId&&!failed.length)rmSync(partial,{force:true})
+  await activity?.finish(!failed.length,rows.length)
   if(!failed.length)refreshDashboard(batch)
   else if(existsSync(file))refreshDashboard({...current(),failed},true)
   json({mode,day,counts,failed,warnings,lanes:totals(rows,'lane'),statuses:totals(rows,'status'),changes:delta.changedKeys.length,snapshot:dest,
@@ -102,7 +110,7 @@ async function main(){
       const failed=interrupted && existsSync(partial)
         ? (JSON.parse(readFileSync(partial,'utf8')) as Batch).failed : batch.failed
       const outdated=interrupted || (!demo && batch.configHash!==digest(settings()))
-      return json({dashboard:resolve(writeDashboard(root,{...batch,failed},outdated)),rows:batch.rows.length})
+      return json({dashboard:resolve(writeDashboard(root,{...batch,failed,activity:batch.mode==='live'?await readActivity(root):undefined},outdated)),rows:batch.rows.length})
     }
     case 'watch':
       for(;;){

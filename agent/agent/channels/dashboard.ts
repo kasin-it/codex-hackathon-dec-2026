@@ -20,7 +20,9 @@ export default defineChannel({
       const headers={'Cache-Control':'private, no-store'}
       if(!await canRead(request))return new Response(null,{status:401,headers})
       const {latestVersion}=await import('../../../src/storage.ts')
-      return Response.json({created:await latestVersion(),day:warsawDay()},{headers})
+      const {readActivity}=await import('../../../src/activity.ts')
+      const [created,activity]=await Promise.all([latestVersion(),readActivity()])
+      return Response.json({created,activity,day:warsawDay()},{headers})
     })
   ]
 })

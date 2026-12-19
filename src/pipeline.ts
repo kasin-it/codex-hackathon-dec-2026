@@ -30,7 +30,7 @@ export const inputSchema = z.strictObject({
   clients:z.array(profile).default([])
 })
 export type Input = z.infer<typeof inputSchema>
-export type Contact = {nip?:string, org:string, contact:string, role:string, email:string, phone:string, url:string}
+export type Contact = {nip?:string, org:string, contact:string, role:string, email:string, phone:string, url:string, provider?:'BetterContact', candidate?:string}
 type Lane = 'award'|'retry'|'intent'|'alert'|'monitor'
 export function digest(data:unknown) {
   return createHash('sha256').update(JSON.stringify(data)).digest('hex').slice(0,20)

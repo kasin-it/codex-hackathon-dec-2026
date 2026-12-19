@@ -78,7 +78,7 @@ const curated=[
     email:'intermag@intermag.pl',phone:'48326455900',url:'https://intermag.pl/kontakt/'},
   {org:'Innology',contact:'Company office',role:'Biuro firmy',email:'contact@innology.pro',
     phone:'48501014779',url:'https://www.innology.pro/kontakt'},
-  {org:'PCSS',contact:'Agnieszka Stokłosa',role:'Kierownik Działu Obsługi Projektów',
+  {org:'Poznańskie Centrum Superkomputerowo-Sieciowe',contact:'Agnieszka Stokłosa',role:'Kierownik Działu Obsługi Projektów',
     email:'',phone:'48618582140',url:'https://www.pcss.pl/kierownictwo/'},
   {org:'Uniwersytet w Białymstoku',nip:'5422383747',contact:'Monika Kondratiuk-Nierodzińska',
     role:'Kierownik działu projektów',email:'mkn@uwb.edu.pl',phone:'48857457121',
@@ -92,8 +92,8 @@ function curatedContact(row:Contact,html:string):Contact[]{
   if(check.status!=='verified')return []
   if(row.contact==='Company office')return [{...row,contact:'Biuro firmy'}]
   const $=load(html)
-  const selector=row.org==='PCSS'?'.et_pb_column':'.card h2'
-  const role=row.org==='PCSS'?row.role:'kierownik'
+  const selector=row.url==='https://www.pcss.pl/kierownictwo/'?'.et_pb_column':'.card h2'
+  const role=row.url==='https://www.pcss.pl/kierownictwo/'?row.role:'kierownik'
   const found=$(selector).filter((_,el)=>{
     const text=norm($(el).text())
     return text.includes(norm(row.contact))&&text.includes(norm(role))

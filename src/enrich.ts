@@ -13,8 +13,8 @@ const resultSchema=z.object({
   })]),
 })
 
-// Submit only on explicit confirmation. A status check never repeats the paid POST.
-export async function findEmail(client:Profile, apiKey:string, request=fetch, requestId?:string){
+// Callers must acquire a pilot reservation or receive explicit manual confirmation. A status check never repeats the paid POST.
+export async function findEmail(client:Profile, apiKey:string, request=fetch, requestId?:string,companyDomain?:string){
   const name=client.contact?.trim().split(/\s+/)
   if(!apiKey||!client.roleVerified||!client.roleSource||!client.role||client.email||
      client.permission==='opted-out'||!name||name.length!==2||/office|biuro|recruit/i.test(client.contact+' '+client.role))
@@ -25,7 +25,7 @@ export async function findEmail(client:Profile, apiKey:string, request=fetch, re
   const base={provider:'BetterContact',client:client.id,at:new Date().toISOString()}
   if(requestId===undefined){
     const res=await request(endpoint,{...options,method:'POST',
-      body:JSON.stringify({data:[{first_name:name[0],last_name:name[1],company:client.org,custom_fields:{ref}}],
+      body:JSON.stringify({data:[{first_name:name[0],last_name:name[1],company:client.org,...(companyDomain?{company_domain:companyDomain}:{}),custom_fields:{ref}}],
         enrich_email_address:true,enrich_phone_number:false})
     }).catch(()=>{throw Error('Unknown submission state — check BetterContact history before retrying')})
     if(res.status!==201)throw Error('BetterContact HTTP '+res.status+' — check request history before retrying')
@@ -37,7 +37,10 @@ export async function findEmail(client:Profile, apiKey:string, request=fetch, re
   const res=await request(endpoint+'/'+requestId,{...options,method:'GET'})
   if(res.status===202)return {...base,status:'pending',requestId,candidate:null}
   if(res.status!==200)throw Error('BetterContact HTTP '+res.status+' — recheck this request ID')
-  const result=resultSchema.safeParse(await res.json())
+  const body=await res.json()
+  // Live API also sends HTTP 200 while a batch is queued.
+  if(['processing','not_started','in progress'].includes(body?.status))return {...base,status:'pending',requestId,candidate:null}
+  const result=resultSchema.safeParse(body)
   if(!result.success)throw Error('Unexpected BetterContact result — check this request ID')
   const [row]=result.data.data
   if(!row.custom_fields.some(f=>f.name==='ref'&&f.value===ref))throw Error('Client and lookup do not match')

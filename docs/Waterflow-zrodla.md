@@ -1,6 +1,6 @@
 # Waterflow · źródła sygnałów poza Zynt
 
-Skan z **2026-12-19** o 14:34:28 czasu warszawskiego. Liczba zgłoszonych błędów źródeł — **0**.
+Skan z **2026-12-19** o 14:56:28 czasu warszawskiego. Liczba zgłoszonych błędów źródeł — **0**.
 
 Wyniki obejmują tylko wskazane dokumenty i strony. Liczymy rekordy przed łączeniem wniosków z umowami. Jedna organizacja może wystąpić wielokrotnie.
 
@@ -31,9 +31,9 @@ Wybór projektu wymaga osobnego sprawdzenia podpisu. Trzy listy PDF dotyczą kon
 | [4system](https://polska.4system.com/kariera.html) | 3 | Oferty pracy dotyczące grantów | Pobrano |
 | [mdotacje](https://mdotacje.pl/kariera/) | 1 | Oferty pracy dotyczące grantów | Pobrano |
 | [Radio Naukowe](https://radionaukowe.pl/?s=grant) | 1 | Wypowiedzi gości w transkrypcjach | Pobrano |
-| [PCSS Talks](https://www.pcss.pl/podcast/) | 3 | Opisy odcinków wydawcy | Pobrano |
+| [PCSS Talks](https://www.pcss.pl/podcast/) | 3 | Opisy wydawcy i transkrypcje automatyczne (3) | Pobrano |
 
-Kontakty z katalogów publicznych i [RAD-on](https://radon.nauka.gov.pl/opendata/polon/institutions) — 206. Wymagają sprawdzenia roli. Liczba ostrzeżeń dotyczących dodatkowych źródeł — 0.
+Kontakty z katalogów publicznych i [RAD-on](https://radon.nauka.gov.pl/opendata/polon/institutions) — 207. Wymagają sprawdzenia roli. Liczba ostrzeżeń dotyczących dodatkowych źródeł — 0.
 
 W dniu skanu **22 z 23** naborów spełniało warunek dat. Pomijamy nabory przed startem i od dnia zamknięcia. Trzeba jeszcze sprawdzić typ wnioskodawcy, temat oraz region.
 
@@ -45,7 +45,7 @@ W dniu skanu **22 z 23** naborów spełniało warunek dat. Pomijamy nabory przed
 
 - Tabele pomijają dane wprowadzone ręcznie. Liczba dodatkowych sygnałów — 0, liczba dodatkowych naborów — 0.
 - Pozostałe podcasty, webinary i dodatkowe oferty pracy można dodać przez [import treści](../src/imports/README.md).
-- Zynt i Loopster obsługujemy przez import CSV. BetterContact służy do osobnego wyszukiwania adresów służbowych. Skan nie testuje kluczy API tych dostawców.
+- Zynt obsługujemy przez import CSV. Skan lokalny nie wykorzystuje limitów pilotażu. Harmonogram na Vercelu pobiera oferty z [Loopster](loopster.md) i sprawdza brakujące adresy służbowe przez BetterContact.
 
 ## Aktualizacja
 

@@ -45,9 +45,15 @@ Use `npm run gtm -- show KEY` with a returned key. Check the original evidence, 
 
 **Local files.** Use `WATERFLOW_DIR` to change the default private directory `.waterflow/`. Check warnings and the scan's `failed` list. A failed collector writes `partial.json` and leaves `current.json` unchanged. An interrupted or failed live scan blocks sends until another full scan succeeds. Verify the snapshot date and missing sources before relying on a result. Local files contain contact and evidence data. Keep them out of source control.
 
+## Scheduled pilot
+
+The [production panel](https://waterflow-gtm.vercel.app/dashboard) and agent read the same saved scan. Open **Źródła** for stage progress, warnings and remaining allowances. **Loopster** shows potential hiring signals. **BetterContact** shows organizations with candidate addresses. **Podcasty** distinguishes publisher transcripts, episode notes and timestamped automatic captions.
+
+The [pilot decision](docs/wiki/agent-and-tools.md) covers 25 job records, 5 work-email lookups and 60 audio minutes across all scheduled runs. Only the scheduled handler starts new paid requests. Agent refreshes use saved results, unmetered job counts and pending lookup status checks. Standalone manual lookups are independent of this scheduler and require separate confirmation. The pilot has no delivery step.
+
 ## Local dashboard and pilot
 
-After a live scan, run `npm run dashboard` and open [the local dashboard](http://127.0.0.1:3030/dashboard). Use `npm run gtm -- dashboard` for a standalone HTML file. The [source inventory](docs/Waterflow-zrodla.md) explains what each feed covers. Run `node src/source-report.ts` to see current counts. The panel includes evidence, organization names and public directory contacts. Private client contact details and drafts stay out of the HTML. The local server checks for updated files automatically. The [password-protected dashboard](https://waterflow-gtm.vercel.app/dashboard) reads the same cloud snapshot as the agent. The local CLI has its own queue. A failed scan keeps the previous queue with a warning.
+After a live scan, run `npm run dashboard` and open [the local dashboard](http://127.0.0.1:3030/dashboard). Use `npm run gtm -- dashboard` for a standalone HTML file. The [source inventory](docs/Waterflow-zrodla.md) explains what each feed covers. Run `node src/source-report.ts` to see current counts. The panel includes evidence, organization names and public directory contacts. Private client contact details and drafts stay out of the HTML. The local server checks for updated files automatically. The [password-protected dashboard](https://waterflow-gtm.vercel.app/dashboard) reads the same cloud snapshot as the agent. The local CLI has its own queue. On a trusted machine configured with the production workspace and storage credentials, `npm run dashboard:cloud` mirrors the cloud panel on loopback. Local viewers do not prompt for a password. A failed scan keeps the previous queue with a warning.
 
 For an offline demonstration run `npm run gtm -- demo` followed by `npm run gtm -- dashboard --demo`. The demo has its own output file.
 
@@ -105,7 +111,7 @@ Use [the environment checklist](.env.example) to configure only the needed varia
 | Eve service | `WATERFLOW_DEMO=1` selects fixture data for the agent service only. The CLI uses its own `demo` command. Live mode takes an optional `WATERFLOW_CLIENTS_JSON` array. The chat model still needs Gateway credentials. Enable `WATERFLOW_SCHEDULE_ENABLED=1` only after configuring cloud storage. |
 | [Neon and private Vercel Blob](src/storage/README.md) | Apply the storage migration. Set `WATERFLOW_STORAGE=cloud`, `WATERFLOW_WORKSPACE`, `DATABASE_URL` and `BLOB_READ_WRITE_TOKEN`. Use `WATERFLOW_STORAGE=local` only outside Vercel. |
 | Local API checks | `npm run providers` checks Zynt health, BetterContact balance and Loopster table access. Set `ZYNT_API_KEY`, `BETTERCONTACT_API_KEY` and `LOOPSTER_API_KEY` in the environment or the respective private files `.waterflow/{zynt,bettercontact,loopster}.env`. These checks never submit leads. |
-| Optional BetterContact | `BETTERCONTACT_API_KEY` for explicitly requested lookups. Zynt and Loopster imports use locally mapped CSV files. |
+| Optional BetterContact | `BETTERCONTACT_API_KEY` for explicitly requested lookups. The scheduled pilot uses the same key for automatic lookups. Manual CSV imports remain available. |
 | CLI delivery with [Resend](https://resend.com/docs/api-reference/emails/send-email) | Set `WATERFLOW_MAIL_PROVIDER=resend`, `RESEND_API_KEY` and `RESEND_FROM` (email address on a verified domain). Optional `RESEND_REPLY_TO`. Keep credentials out of the chat agent. |
 | Alternative SMTP delivery | `WATERFLOW_MAIL_PROVIDER=smtp`, `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_PORT` (465 by default or 587). |
 

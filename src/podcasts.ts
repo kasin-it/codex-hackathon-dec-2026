@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { load } from 'cheerio'
 import type { Signal } from './types.ts'
+import type { PodcastOptions, Recording } from './podcast-cloud.ts'
 
 const radio='https://radionaukowe.pl/?s=grant'
 const pcss='https://www.pcss.pl/podcast/'
@@ -13,7 +14,7 @@ const id=(audio:string)=>'podcast:'+createHash('sha256').update(audio).digest('h
 function excerpt(text:string,hit:number){
   return (text.slice(0,hit).split(' ').slice(-6).join(' ')+text.slice(hit).split(' ').slice(0,9).join(' ')).slice(0,180)
 }
-type Episode={signal:Signal, audio:string, transcript?:string}
+type Episode={signal:Signal, audio:string, transcript?:string, recording?:Recording}
 type Failure=(name:string,error:unknown)=>void
 
 // Match published guest biographies rather than inferring an employer from the
@@ -86,7 +87,7 @@ export function pcssEpisodes(html:string):Episode[]{
   return [...items.values()].slice(0,3)
 }
 
-async function download(url:string,limit:number,audio=false,preview=false){
+async function download(url:string,limit:number,audio=false,preview?:Episode){
   if(audio ? !(radioAudio.test(url)||pcssAudio.test(url)) : !(url===radio||url===pcss||episode.test(url)))
     throw Error('Unsupported podcast URL')
   const res=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(limit>2_000_000?60000:10000),
@@ -106,6 +107,12 @@ async function download(url:string,limit:number,audio=false,preview=false){
   const bytes=Buffer.concat(chunks)
   if(!size||audio&&!(bytes.toString('ascii',0,3)==='ID3'||bytes[0]===255&&(bytes[1]&224)===224))
     throw Error('Invalid podcast body')
+  if(preview&&pcssAudio.test(url)){
+    const size=Number(res.headers.get('content-range')?.match(/^bytes 0-4095\/(\d+)$/)?.[1])
+    const etag=res.headers.get('etag')
+    if(etag&&/^"[\w.-]{1,120}"$/.test(etag)&&size>4096&&size<=120_000_000&&bytes.length===4096)
+      preview.recording={audio:url,id:id(url),etag,size,prefix:bytes}
+  }
   return bytes
 }
 
@@ -142,13 +149,13 @@ async function discover(onFailure?:Failure){
   return [...research,...talks]
 }
 
-export async function scrapePodcasts(onFailure?:Failure,archive=false):Promise<Signal[]>{
+export async function checkedEpisodes(onFailure?:Failure){
   const items=await discover(onFailure)
   const valid:Episode[]=[]
   for(let i=0;i<items.length;i+=3){
     const checks=await Promise.all(items.slice(i,i+3).map(async item=>{
       try{
-        await download(item.audio,4096,true,true)
+        await download(item.audio,4096,true,item)
         return [item]
       }catch(error){
         if(!onFailure)throw error
@@ -158,15 +165,30 @@ export async function scrapePodcasts(onFailure?:Failure,archive=false):Promise<S
     }))
     valid.push(...checks.flat())
   }
+  return valid
+}
+
+export async function scrapePodcasts(onFailure?:Failure,archive=false,options:PodcastOptions={}):Promise<Signal[]>{
+  const valid=await checkedEpisodes(onFailure)
   if(archive && !process.env.VERCEL){
     try { await archiveEpisodes(valid,onFailure) }
     catch(error){ if(onFailure)onFailure('archive',error); else throw error }
   }
+  const talks=valid.filter(item=>pcssAudio.test(item.audio))
+  const counts=options.counts??{}
+  counts.podcastPublished=valid.length-talks.length
+  counts.podcastPending=talks.length
+  counts.podcastChunks=counts.podcastTranscribed=counts.podcastBudget=0
+  if(talks.length&&(process.env.WATERFLOW_STORAGE==='cloud'||archive)){
+    try{
+      const {annotatePodcasts}=await import('./podcast-cloud.ts')
+      await annotatePodcasts(talks,{...options,counts},onFailure)
+    }catch{onFailure?.('transcription',Error('Podcast transcription unavailable'))}
+  }
   return valid.map(item=>item.signal)
 }
 
-// Full recordings stay on the operator's machine. Never upload media or
-// full transcripts to the model, database, or dashboard.
+// Full downloads and publisher transcripts are only archived locally.
 async function archiveEpisodes(items:Episode[],onFailure?:Failure){
   const {join}=await import('node:path')
   const {mkdirSync,writeFileSync,renameSync,rmSync,existsSync}=await import('node:fs')

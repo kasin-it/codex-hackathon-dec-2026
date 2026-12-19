@@ -1,3 +1,4 @@
+import { readActivity, startActivity } from './activity.ts'
 import { z } from 'zod'
 import fixture from '../fixtures/demo.json' with { type: 'json' }
 import { buildQueue, inputSchema, warsawDay, type Input, type Lead } from './pipeline.ts'
@@ -15,7 +16,7 @@ const snapshot = inputSchema.pick({ signals:true, calls:true }).required().exten
   version:z.literal(1), day:z.iso.date(), created:z.iso.datetime(),
   counts:z.record(z.string(),z.number().int().nonnegative()),
   contacts:z.array(z.object({org:z.string(),nip:z.string().optional(),contact:z.string(),role:z.string(),
-    email:z.string(),phone:z.string(),url:z.url({protocol:/^https?$/})})).default([]),
+    email:z.string(),phone:z.string(),candidate:z.email().optional(),provider:z.literal('BetterContact').optional(),url:z.url({protocol:/^https?$/})})).default([]),
   warnings:z.array(z.string()).default([]),
   changedKeys:z.array(key).default([]),
 })
@@ -40,7 +41,7 @@ export async function dashboardQueue():Promise<Queue|null>{
   const stored=await loadBatch()
   if(stored===null)return null
   const batch=snapshot.parse(stored)
-  return {mode:'live',day:batch.day,created:batch.created,counts:batch.counts,
+  return {mode:'live',day:batch.day,created:batch.created,counts:batch.counts,activity:await readActivity(),
     failed:batch.warnings,changedKeys:batch.changedKeys,...queue(batch,serverClients(),warsawDay())}
 }
 
@@ -76,6 +77,8 @@ function list(rows:Lead[], query='') {
   const lanes = ['award','retry','intent','alert','monitor']
   const matches = lanes.includes(term)
     ? rows.filter(row=>row.lane===term)
+    : term==='loopster'?rows.filter(row=>row.signal?.id.startsWith('job:loopster:'))
+    : term==='bettercontact'?rows.filter(row=>!row.reasons.includes('opt-out')&&row.directory.some(c=>c.candidate))
     : term==='jobs'?rows.filter(row=>row.signal?.id.startsWith('job:')||row.signal?.url.startsWith('https://bldg.pl/kariera/'))
     : term==='podcasts'?rows.filter(row=>row.signal?.id.startsWith('podcast:'))
     : term==='contacts'?rows.filter(row=>row.directory.length&&!row.reasons.includes('opt-out'))
@@ -92,12 +95,13 @@ function list(rows:Lead[], query='') {
   }
 }
 
-export async function agentAction(action:Action,args:Args):Promise<unknown>{
+export async function agentAction(action:Action,args:Args,scheduled=false):Promise<unknown>{
   if (!Object.hasOwn(requests,action)||!requests[action].safeParse(args).success)
     throw Error('Invalid Waterflow tool request')
   const demo = process.env.WATERFLOW_DEMO==='1'
   const mode = demo?'demo':'live'
   let stage = 'server configuration'
+  let activity:ReturnType<typeof startActivity>|undefined
   try {
     let batch:Snapshot
     let clients:Input['clients']
@@ -111,9 +115,16 @@ export async function agentAction(action:Action,args:Args):Promise<unknown>{
       if(action==='scan'){
         stage='source collection'
         const start=new Date()
+        activity=startActivity(start.toISOString())
         const {collect}=await import('./sources.ts')
-        const {data,failed,counts,contacts,warnings}=await collect({signals:[],calls:[],clients})
-        if(failed.length)return {mode,failed,counts,saved:false,partial:true,leads:[]}
+        const pilot=process.env.WATERFLOW_STORAGE==='cloud'&&process.env.WATERFLOW_PILOT_ENABLED==='1'
+          ?(await import('./pilot.ts')).cloudPilot():undefined
+        const {data,failed,counts,contacts,warnings}=await collect({signals:[],calls:[],clients},false,
+          {update:activity.update,pilot,scheduled})
+        if(failed.length){
+          await activity.finish(false)
+          return {mode,failed,counts,saved:false,partial:true,leads:[]}
+        }
         batch=snapshot.parse({version:1,day:warsawDay(start),created:start.toISOString(),
           signals:data.signals,calls:data.calls,counts,contacts,warnings})
       }else{
@@ -126,17 +137,18 @@ export async function agentAction(action:Action,args:Args):Promise<unknown>{
     const today=demo?batch.day:warsawDay()
     const info={mode,day:batch.day,created:batch.created,stale:batch.day!==today,warnings:batch.warnings}
     stage='lead matching'
-    // Recheck the latest client permissions on every read. Only public evidence
-    // and source counts are persisted in the snapshot.
+    // Recheck permissions on every read. Candidate addresses stay separate from client profiles.
     const {rows}=queue(batch,clients,today)
     if(action==='scan'){
       stage='snapshot saving'
       if(!demo){
+        activity?.update('save','running')
         const previous=await loadBatch()
         const last=previous===null?[]:queue(snapshot.parse(previous),clients,today).rows
         const seen=new Set(last.map(row=>row.revision))
         batch.changedKeys=rows.filter(row=>!seen.has(row.revision)).map(row=>row.key)
         await saveBatch(batch)
+        await activity?.finish(true,rows.length)
       }
       const lanes:Record<string,number>={}
       for(const row of rows)lanes[row.lane]=(lanes[row.lane]??0)+1
@@ -151,6 +163,7 @@ export async function agentAction(action:Action,args:Args):Promise<unknown>{
     if(!row.draft)return {...info,...brief(row),reasons:row.reasons,error:'Draft unavailable for this lead.'}
     return {...info,...brief(row),reasons:row.reasons,previewOnly:true,draft:row.draft}
   } catch {
+    await activity?.finish(false)
     // Database URLs, private blob paths, client records and raw validation errors
     // must not enter the model or the conversation transcript.
     throw Error('Waterflow failed during '+stage+'. Check the server configuration and source status.')

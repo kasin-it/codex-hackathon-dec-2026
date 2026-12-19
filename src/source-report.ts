@@ -31,7 +31,7 @@ export function sourceReport(raw:unknown, today=warsawDay(), interrupted=false) 
   const {day,created,counts,failed,warnings,data}=scan.parse(raw)
   // collect() appends automatic batches after manual records in this exact order.
   const {decisions:d=0,signed:s=0,intent:i=0,calls:c=0,jobs:j=0,podcasts:p=0}=counts
-  const offset=data.signals.length-d-s-i-j-p
+  const offset=data.signals.length-d-s-i-j-p-(counts.loopster??0)
   if(offset<0||c>data.calls.length) throw Error('Niespójne liczniki skanu')
   const results=data.signals.slice(offset,offset+d)
   const agreements=data.signals.slice(offset+d,offset+d+s)
@@ -88,7 +88,7 @@ export function sourceReport(raw:unknown, today=warsawDay(), interrupted=false) 
     ['podcasts.pcss','PCSS Talks','https://www.pcss.pl/podcast/','www.pcss.pl'],
   ]){
     const n=extra.filter(r=>{const host=new URL(r.url).hostname;return host===match||host.endsWith('.'+match)}).length
-    const scope=feed==='podcasts.radio'?'Wypowiedzi gości w transkrypcjach':feed==='podcasts.pcss'?'Opisy odcinków wydawcy':'Oferty pracy dotyczące grantów'
+    const scope=feed==='podcasts.radio'?'Wypowiedzi gości w transkrypcjach':feed==='podcasts.pcss'?'Opisy wydawcy i transkrypcje automatyczne ('+(counts.podcastTranscribed??0)+')':'Oferty pracy dotyczące grantów'
     lines.push('| '+[link(name,url),n,scope,status(feed,n)].join(' | ')+' |')
   }
   lines.push('','Kontakty z katalogów publicznych i [RAD-on](https://radon.nauka.gov.pl/opendata/polon/institutions) — '+(counts.contacts??0)+'. Wymagają sprawdzenia roli. Liczba ostrzeżeń dotyczących dodatkowych źródeł — '+warnings.length+'.')
@@ -98,7 +98,7 @@ export function sourceReport(raw:unknown, today=warsawDay(), interrupted=false) 
     '','## Poza automatycznym pobieraniem','',
     '- Tabele pomijają dane wprowadzone ręcznie. Liczba dodatkowych sygnałów — '+offset+', liczba dodatkowych naborów — '+(data.calls.length-c)+'.',
     '- Pozostałe podcasty, webinary i dodatkowe oferty pracy można dodać przez [import treści](../src/imports/README.md).',
-    '- Zynt i Loopster obsługujemy przez import CSV. BetterContact służy do osobnego wyszukiwania adresów służbowych. Skan nie testuje kluczy API tych dostawców.',
+    '- Zynt obsługujemy przez import CSV. Skan lokalny nie wykorzystuje limitów pilotażu. Harmonogram na Vercelu pobiera oferty z [Loopster](loopster.md) i sprawdza brakujące adresy służbowe przez BetterContact.',
     '','## Aktualizacja','','Uruchom w katalogu projektu. Po niepełnym skanie raport pokazuje wyniki częściowe.','',
     '```sh','npm run gtm -- scan','node src/source-report.ts > docs/Waterflow-zrodla.md','```','')
   return lines.join('\n')
