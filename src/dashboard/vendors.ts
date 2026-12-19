@@ -1,6 +1,7 @@
 import type {Queue} from './render.ts'
 import {caps} from '../pilot.ts'
 import {resendMode} from '../resend-setup.ts'
+import {vendorIcons} from './vendor-icons.ts'
 
 // Only publish configuration flags. No credentials, sender, recipients or approval contents.
 export function vendorConfig(mode:Queue['mode'],env:NodeJS.ProcessEnv=process.env) {
@@ -79,21 +80,27 @@ export const vendorCSS=String.raw`
 .wf-tools-head,.wf-tool .wf-tool-head,.wf-tool li{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .wf-tools-head{flex-wrap:wrap;align-items:baseline;margin-bottom:12px}
 .wf-tools-head h2{color:#111827;font-size:18px;font-weight:700;margin:0}
-.wf-tools-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr));gap:8px}
-.wf-tool{background:white;border:1px solid #E5E7EB;border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;line-height:1.4;overflow-wrap:anywhere;min-width:0}
-.wf-tool .wf-tool-head{background:none;border:0;padding:0;position:static}
-.wf-tool h3{margin:0;font-size:13px;font-weight:700;color:#111827}
-.wf-tool .wf-metric{font-size:18px;font-weight:700;margin-top:4px;color:#111827;line-height:1.25}
+.wf-tools-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:14px}
+.wf-tool{background:white;border:1px solid #E5E7EB;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:3px;line-height:1.4;overflow-wrap:anywhere;min-width:0}
+.wf-tool .wf-tool-head{background:none;border:0;padding:0;position:static;margin-bottom:8px}
+.wf-logos{display:flex;align-items:center}
+.wf-logos img{width:36px;height:36px;object-fit:contain;background:white;border-radius:9px;box-shadow:0 0 0 1px #1118270a}
+.wf-logos img+img{margin-left:-5px;box-shadow:0 0 0 3px white,0 0 0 4px #1118270a}
+.wf-logos :is([data-mark=zynt],[data-mark=neon],[data-mark=playwright]){padding:5px}
+.wf-tool h3{margin:0;font-size:15px;font-weight:700;color:#111827}
+.wf-tool .wf-metric{font-size:18px;font-weight:700;margin-top:10px;color:#111827;line-height:1.25}
 .wf-tool .wf-status{font-size:11px;font-weight:700;padding:2px 6px;border-radius:4px;background:#F3F4F6;color:#4B5563;flex:none}
 .wf-tool[data-state=done] .wf-status{background:#E7F5EC;color:#166534}
 .wf-tool[data-state=limit] .wf-status{background:#FEF7DC;color:#854D0E}
-.wf-tool:is([data-state=warn],[data-state=error]){border-color:#F5C38B}
 .wf-tool:is([data-state=warn],[data-state=error]) .wf-status{background:#FEF3E2;color:#92400E}
 .wf-tool:is([data-state=config],[data-state=running]) .wf-status{background:#EAF2FF;color:#1055AD}
 .wf-tool details{margin-top:auto;padding-top:6px}
 .wf-tools summary{cursor:pointer;width:fit-content;font-weight:500;line-height:30px;color:#111827}
-.wf-tool summary{border:1px solid #D1D5DB;border-radius:6px;padding:0 10px}
-.wf-tool summary:hover{border-color:#0B5FD6;color:#0B5FD6}
+.wf-tool summary{display:flex;align-items:center;gap:8px;color:#475569}
+.wf-tool summary::-webkit-details-marker{display:none}
+.wf-tool summary::after{content:'';width:5px;height:5px;border-right:1.5px solid;border-bottom:1.5px solid;transform:rotate(45deg) translateY(-2px)}
+.wf-tool details[open] summary::after{transform:rotate(225deg) translate(-2px,-1px)}
+.wf-tool summary:hover{color:#0B5FD6}
 .wf-tools summary:focus-visible{outline:2px solid #0B5FD6;outline-offset:2px}
 .wf-tool ul{list-style:none;padding:0;margin:6px 0 0}
 .wf-tool li{border-top:1px solid #E5E7EB;padding:6px 0}
@@ -104,6 +111,8 @@ export const vendorCSS=String.raw`
 
 export const vendorJS=String.raw`
 ;(()=>{
+  const icons=${JSON.stringify(vendorIcons)}
+  const marks={inbound:['resend'],gateway:['vercel'],schedule:['vercel'],agent:['eve','mcp'],storage:['neon','vercel'],testing:['e2e','playwright']}
   const text=(tag,cls,value)=>{
     const node=document.createElement(tag)
     node.className=cls
@@ -151,8 +160,17 @@ export const vendorJS=String.raw`
       tile.dataset.state=state
       const head=document.createElement('div')
       head.className='wf-tool-head'
-      head.append(text('h3','',name),text('span','wf-status',labels[state]))
-      tile.append(head,text('div','',role),text('div','wf-metric',value),text('div','',note))
+      const logos=document.createElement('span')
+      logos.className='wf-logos'
+      for(const mark of marks[id]||[id]){
+        const img=document.createElement('img')
+        img.alt=''
+        img.dataset.mark=mark
+        img.src=icons[mark]
+        logos.append(img)
+      }
+      head.append(logos,text('span','wf-status',labels[state]))
+      tile.append(head,text('h3','',name),text('div','',role),text('div','wf-metric',value),text('div','',note))
       if(details.length){
         const body=document.createElement('details')
         body.open=opened.has(id)

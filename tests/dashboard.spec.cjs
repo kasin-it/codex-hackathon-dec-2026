@@ -220,6 +220,9 @@ test('all provider cards stay visible without metrics and warn about unavailable
   await hosted(page)
   await page.locator('#pages [data-page=narzedzia]').click()
   await expect(page.locator('[data-vendor]')).toHaveCount(20)
+  await expect(page.locator('[data-vendor] .wf-logos img:first-child')).toHaveCount(20)
+  await expect.poll(()=>page.locator('.wf-logos img').evaluateAll(images=>
+    images.every(img=>img.src.startsWith('data:image/') && img.naturalWidth>0))).toBe(true)
   for(const name of ['loopster','bettercontact','zynt','inbound','resend','schedule','media','storage'])
     await expect(page.locator('[data-vendor='+name+']')).toBeVisible()
   await page.locator('[data-vendor=loopster] summary').click()
