@@ -25,3 +25,7 @@ Only named staff whose project-office role is confirmed in a current public dire
 ## Zynt and Resend
 
 On 19 December 2026 the owner requested activation of Zynt and Resend. The [Zynt adapter](../zynt.md) reads the account feed and checks five public institutional domains. A dated mention enters monitoring with a source link. [Contact and delivery](outreach.md) describes the one approved Resend test. The dashboard identifies registry contacts separately from official staff and company pages. The agent can inspect these results with `pipeline_status`.
+
+## MCP access
+
+On 19 December 2026 the team added [a local MCP server](../mcp.md) in [the hackathon repository](https://github.com/kasin-it/codex-hackathon-dec-2026/commit/ab33a61a808a67fc99ea7918ffa8f7bf50e6a904). The project uses stdio with the production workspace. Agents can inspect the scan, search calls and organizations, follow queue matches and open source evidence. This connection has six read tools. It cannot start a scan, spend provider credits or send messages. Draft preview requires a separate reviewer configuration. The authenticated Eve agent also supports organization profiles.
