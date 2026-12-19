@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { buildQueue, inputSchema, type Contact, type Signal } from '../src/pipeline.ts'
 import { organizationRows } from '../src/dashboard/organizations.ts'
-import { scoreLeads } from '../src/dashboard/scoring.ts'
+import { scoreLeads, scoreFromInputs, scoringInputs } from '../src/dashboard/scoring.ts'
+import { defaultIcp, icpSchema, type Icp } from '../src/dashboard/icp.ts'
 
 const day='2026-12-19',org='Test',url='https://example.org'
 const signal:Signal={org,id:'grant:1',kind:'signed',title:'Projekt',url,at:day,evidence:'Zestawienie'}
@@ -10,10 +11,10 @@ const client={org,id:'test',audience:['sme'],roleVerified:true,role:'Koordynator
   roleSource:url,email:'private@example.org',contact:'Anna Testowa'}
 const contact:Contact={org,url,contact:'Biuro',role:'Biuro',email:'',phone:'',candidate:'candidate@example.org'}
 
-function score(raw:unknown,contacts:Contact[]=[]){
+function score(raw:unknown,contacts:Contact[]=[],settings:Icp=defaultIcp){
   const input=inputSchema.parse(raw)
   const entries=organizationRows(buildQueue(input,contacts,day),input.clients)
-  return scoreLeads(entries,day).get(entries[0].row.key)!
+  return scoreLeads(entries,day,settings).get(entries[0].row.key)!
 }
 
 test('score explains all points without exposing the private contact or changing outreach permission',()=>{
@@ -63,4 +64,48 @@ test('monitoring, pilot, conflicting, undated and suppressed entries have no pri
     assert.equal(result.points,0)
     assert.equal(result.reasons.length,1)
   }
+})
+
+test('ICP validation requires known unique segments, a usable description, bounded threshold and exactly 100 points',()=>{
+  assert.deepEqual(icpSchema.parse(defaultIcp),defaultIcp)
+  for(const patch of [
+    {description:'  '},{description:'a'.repeat(501)},{description:'bad\0value'},{description:'\ud800'},
+    {segments:[]},{segments:['sme','sme']},{segments:['unexpected']},
+    {minGrants:0},{minGrants:1.5},{minGrants:51},{extra:true},
+    {weights:{...defaultIcp.weights,event:34}},{weights:{...defaultIcp.weights,extra:0}},
+    {weights:{...defaultIcp.weights,event:34.5,fit:25.5}},{weights:{...defaultIcp.weights,event:61,fit:-1}}
+  ])assert.equal(icpSchema.safeParse({...defaultIcp,...patch}).success,false)
+})
+
+test('custom ICP targets only selected segments and scales the threshold independently',()=>{
+  const signals=[signal,{...signal,id:'b'}]
+  const university={signals,clients:[{id:'u',org,audience:['university']}]}
+  const settings:Icp={...defaultIcp,minGrants:2,segments:['university']}
+  assert.equal(score(university).points,50)
+  assert.equal(score(university,[],settings).points,85)
+  assert.equal(score({signals:[signal],clients:[client]},[],settings).points,65)
+  assert.equal(score({signals:[signal],clients:[client]},[],{...settings,segments:['sme']}).points,90)
+  assert.equal(score({signals:[{...signal,topics:['rd']}]},[],{...settings,segments:['rd']}).points,75)
+})
+
+test('safe inputs survive a report round trip and recompute the same weighted score as the original data',()=>{
+  const data=inputSchema.parse({clients:[client],signals:[{...signal,topics:['rd','private-topic'],at:'2026-11-18'}]})
+  const entries=organizationRows(buildQueue(data,[],day),data.clients)
+  const key=entries[0].row.key
+  const projected=JSON.stringify(scoringInputs(entries,day).get(key))
+  assert.doesNotMatch(projected,/private|Anna|Koordynator|example.org/)
+  const settings={...defaultIcp,minGrants:1,weights:{event:20,fit:37,scale:20,timing:20,contact:3}}
+  const result=scoreFromInputs(JSON.parse(projected),settings)
+  assert.deepEqual(result,scoreLeads(entries,day,settings).get(key))
+  assert.equal(result.points,20+37+20+11+3)
+  assert.equal(result.reasons.reduce((sum,s)=>sum+parseInt(s),0),result.points)
+})
+
+test('concentrating all weight on event preserves exclusions and rescales partial strength',()=>{
+  const settings={...defaultIcp,weights:{event:100,fit:0,scale:0,timing:0,contact:0}}
+  const signals=[{...signal,kind:'intent'}]
+  const result=score({signals,clients:[client]},[],settings)
+  assert.equal(result.points,86)
+  assert.equal(result.reasons.length,1)
+  assert.equal(score({signals,clients:[{...client,permission:'opted-out'}]},[],settings).points,0)
 })

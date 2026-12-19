@@ -10,7 +10,7 @@ const ttl=12*3600
 const headers={'Cache-Control':'private, no-store','X-Frame-Options':'DENY',
   'Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'}
 export const dashboardPages=['/dashboard','/dashboard/sygnaly','/dashboard/leady','/dashboard/crm',
-  '/dashboard/szkice','/dashboard/przypomnienia','/dashboard/narzedzia','/dashboard/instrukcja']
+  '/dashboard/szkice','/dashboard/przypomnienia','/dashboard/analityka','/dashboard/narzedzia','/dashboard/instrukcja']
 
 // The hidden login field is untrusted. Rebuild only supported internal paths
 // and opaque identifiers, never a caller-provided origin or free-form query.
@@ -31,7 +31,7 @@ export function loginForm(error=false,returnTo:string|null=null){
   const target=destination(returnTo).replaceAll('&','&amp;')
   return html(`<!doctype html><html lang="pl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'">
-  <title>Waterflow · Panel zespołu</title>
+  <title>Waterflow GTM engine · Logowanie</title>
   <style>*{box-sizing:border-box}body{margin:0;min-height:100dvh;display:grid;place-items:center;
     background:radial-gradient(ellipse at 30% 0%,#17324d,#0a131d 75%);color:#0d1824;font:16px/1.5 system-ui}
   main{width:min(390px,90vw)}svg{display:block;width:178px;margin:0 auto 32px}
@@ -40,7 +40,7 @@ export function loginForm(error=false,returnTo:string|null=null){
   button{cursor:pointer;background:#5bc9dd;color:#0a131d;border:0;font-weight:650;margin-bottom:0}button:hover{background:#68e3e9}
   :focus-visible{outline:3px solid #2b6db5;outline-offset:3px}p{color:#99333b;font-size:14px}</style>
   <main>${waterflowLogo}
-  <form method="post" action="/dashboard/login"><h1>Panel zespołu</h1><label>Hasło do panelu<input required maxlength="256" type="password" name="password" autocomplete="current-password"></label>
+  <form method="post" action="/dashboard/login"><h1>Waterflow GTM engine</h1><label>Hasło do panelu<input required maxlength="256" type="password" name="password" autocomplete="current-password"></label>
   <input type="hidden" name="returnTo" value="${target}">
   ${error?'<p role="alert">Nie udało się zalogować. Sprawdź hasło.</p>':''}<button>Otwórz panel</button></form></main></html>`,error?401:200)
 }

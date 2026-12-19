@@ -1,4 +1,3 @@
-import {icpDescription,scoringDescription} from './scoring.ts'
 // Route cards and table tabs share the same signalType classification.
 const triggers=[
   ['mysli','Myśli o dotacji','planuje wniosek','#0B5FD6','#E8F0FD','#0848A6'],
@@ -10,9 +9,11 @@ const down='<div class="down" aria-hidden="true">↓</div>'
 export const mapHTML=`
 <section id="flow" aria-labelledby="pipeline">
   <div class="profile-bar">
-    <div><h3>Profil idealnego klienta · ICP</h3>
-      <p>${icpDescription}</p>
-      <details><summary>Jak liczymy punkty?</summary><p>${scoringDescription}</p></details>
+    <div>
+      <div class="icp-head"><h3>Profil idealnego klienta · ICP</h3><button id="icpEdit" hidden>Edytuj ICP</button></div>
+      <p id="icpDescription"></p>
+      <details><summary>Jak liczymy punkty?</summary><p id="icpCriteria"></p></details>
+      <p id="icpWarning" role="alert" hidden>Nie udało się wczytać ustawień ICP. Widoczna jest domyślna punktacja.</p>
     </div>
     <a class="agenda-link" data-page="przypomnienia"><strong>Przypomnienia →</strong><span id="taskSummary"></span></a>
   </div>

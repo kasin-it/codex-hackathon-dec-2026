@@ -15,3 +15,15 @@ The writer uploads a unique private JSON object before moving the database point
 Set `WATERFLOW_STORAGE=local`, `WATERFLOW_WORKSPACE=demo` and `WATERFLOW_DIR=.waterflow` for single-process local use. The adapter replaces `.waterflow/snapshots/demo.json` atomically. Vercel deployments refuse local mode. No cloud error triggers a file fallback.
 
 Run `node --test tests/storage.test.ts` from the repository root. Tests use an isolated directory and in-memory provider doubles. They make no external requests.
+
+## Sales history
+
+For the analytics page, apply [005_reviews.sql](005_reviews.sql) and [007_sales.sql](007_sales.sql) with the migration role. The runtime role needs SELECT, INSERT and UPDATE on the review table and SELECT and INSERT on `public.waterflow_sales_event`. Stage changes append events with the organization and signal keys, the score and scenario from the approved version, the stage, an optional loss reason and the server timestamp. New scans and reversed reviews keep this history intact. Changing a stage never sends a message.
+
+The local dashboard keeps `sales.json` beside `reviews.json`. Local Eve stores the same data in `snapshots/<workspace>.sales.json`. Standalone HTML exports omit this private history.
+
+## Ideal customer profile
+
+Apply [008_icp.sql](008_icp.sql) with the migration role. Grant the runtime role SELECT, INSERT and UPDATE on `public.waterflow_icp`. The dashboard keeps one profile per workspace. Resetting it stores null so future changes to the application defaults still apply.
+
+The local dashboard keeps the profile in `icp.json` beside `reviews.json`. Local Eve writes `snapshots/<workspace>.icp.json`. Profiles stay separate from static HTML exports and scans.

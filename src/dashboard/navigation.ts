@@ -1,5 +1,5 @@
 const pages=[
-  ['flow','Graf'],['sygnaly','Sygnały'],['leady','Leady i brief'],['przypomnienia','Przypomnienia'],['szkice','Szkice maili'],['crm','CRM'],
+  ['flow','Graf'],['sygnaly','Sygnały'],['leady','Leady i brief'],['przypomnienia','Przypomnienia'],['szkice','Szkice maili'],['crm','CRM'],['analityka','Analityka'],
   ['narzedzia','Narzędzia'],['instrukcja','Jak zacząć?']
 ]
 export const navHTML=`<nav id="pages" aria-label="Nawigacja po dashboardzie">
@@ -53,12 +53,13 @@ function updateLinks(){
   }
 }
 function route({restore=false,initial=false}={}){
+  if($('icpDialog').open)$('icpDialog').close()
   if($('followDialog').open)$('followDialog').close()
   const {page,filter,key}=pageAddress()
   main.dataset.view=page
   for(const [name,section] of views)section.hidden=name!==page
   const active=navLinks.find(a=>a.dataset.page===page)
-  document.title=active.firstChild.textContent+' · Waterflow GTM'
+  document.title=active.firstChild.textContent+' · Waterflow GTM engine'
   if(page==='leady'||page==='crm'||page==='szkice')selectedKey=key
   if(page==='sygnaly'){
     if(restore&&history.state?.queue)restoreQueue(history.state.queue)

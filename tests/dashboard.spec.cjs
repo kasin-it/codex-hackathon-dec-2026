@@ -70,8 +70,18 @@ async function hosted(page){
   data.rows.push({key:'new-job',org:'Fundacja Testowa',signal,lane:'monitor',changed:true,reasons:[],contacts:[
     {contact:'Anna Testowa',role:'Kierownik',phone:'48123456789',provider:'BetterContact',candidate:'anna@example.org',url:'https://example.org/contact'}
   ]})
-  const state={data,activity,offline:false,loads:0,reviews:[],writes:0,followups:[],followWrites:[]}
+  const state={data,activity,offline:false,loads:0,events:[],reviews:[],writes:0,followups:[],followWrites:[]}
   await page.route('https://dashboard.test/**',route=>{
+    if(route.request().url().endsWith('/sales')){
+      if(route.request().method()==='POST'){
+        const {key,stage,reason}=route.request().postDataJSON()
+        const {orgKey,scenario,score}=data.rows.find(r=>r.key===key)
+        const event={orgKey,key,stage,reason,at:new Date().toISOString(),score:score.points,scenario}
+        state.events.push(event)
+        return route.fulfill({json:{event}})
+      }
+      return route.fulfill({json:{events:state.events}})
+    }
     if(route.request().url().endsWith('/followups')){
       if(route.request().method()==='POST'){
         const body=route.request().postDataJSON()
@@ -361,4 +371,81 @@ test('the graph keeps scan diagnostics inside the scan menu',async({page})=>{
   await expect(contacts.getByText('Brak odczytu')).toBeHidden()
   await contacts.locator('summary').click()
   await expect(contacts.getByText('Brak odczytu')).toBeVisible()
+})
+
+test('sales stages persist and a lost opportunity can be reopened without duplicate leads',async({page})=>{
+  const state=await hosted(page)
+  const target=state.data.rows.find(r=>r.org.includes('SWPS'))
+  const nav=page.locator('#pages [data-page=analityka]')
+  await nav.click()
+  await expect(page.locator('#salesNext')).toContainText('Zacznij od akceptacji')
+  await expect(page.locator('#sourceStats')).toContainText('Odmowa dotacji')
+  await page.locator('#salesNext a').click()
+  await page.locator('#search').fill('SWPS')
+  await page.locator('#results [data-decision=accepted]').first().click()
+  const save=page.getByRole('button',{name:'Zapisz etap'})
+  const stage=page.locator('#salesStage')
+  for(const name of ['contact','reply','lost']){
+    await stage.selectOption(name)
+    if(name==='lost'){
+      await expect(save).toBeDisabled()
+      await page.locator('#lossReason').selectOption('timing')
+    }
+    await save.click()
+    await expect.poll(()=>state.events.at(-1)?.stage).toBe(name)
+    await expect(save).toBeDisabled()
+  }
+  await expect(page.locator('#record')).toContainText('Kontakt wstrzymany')
+  await page.locator('#record [data-page=crm]').click()
+  await expect(page.locator('#leadHistory')).toContainText('Utracona szansa · Zły moment')
+  await nav.click()
+  await page.reload()
+  const step=name=>page.locator('#salesFunnel [data-step='+name+']')
+  await expect(step('accepted').locator('strong')).toHaveText('1')
+  await expect(step('reply')).toContainText('100%')
+  await expect(step('pilot')).toContainText('—')
+  await page.locator('#lossChart [data-step=timing]').click()
+  await page.locator('#lossChart a').click()
+  await expect(page.locator('#brief')).toHaveText(target.org)
+  await stage.selectOption('won')
+  await save.click()
+  await expect.poll(()=>state.events.length).toBe(4)
+  await nav.click()
+  await expect(page.locator('#lossChart')).toContainText('Brak utraconych')
+  await expect(step('won').locator('strong')).toHaveText('1')
+  await expect(step('demo').locator('strong')).toHaveText('0')
+  await expect(page.locator('#salesNext')).toContainText('100%')
+  expect(state.writes).toBe(1)
+})
+
+test('analytics groups by organization, preserves historical attribution and handles narrow screens',async({page})=>{
+  const state=await hosted(page)
+  const [a,b]=state.data.rows
+  const another={...a,key:'another-key',score:{points:98}}
+  state.data.rows=[a,b,another]
+  for(const {key,revision} of state.data.rows)
+    state.reviews.push({key,revision,decision:'accepted',updatedAt:state.data.created})
+  const event={orgKey:a.orgKey,key:a.key,score:82,scenario:'zynt',at:state.data.created,reason:null}
+  state.events.push({...event,stage:'contact'},{...event,stage:'contact'},{...event,stage:'reply'},
+    {...event,stage:'won',key:'old',orgKey:'archived',scenario:'podcast',score:40})
+  await page.goto('https://dashboard.test/dashboard/analityka')
+  await expect(page.locator('#salesFunnel [data-step=accepted] strong')).toHaveText('3')
+  await expect(page.locator('#salesFunnel [data-step=contact] strong')).toHaveText('1')
+  await expect(page.locator('#salesFunnel [data-step=contact]')).toContainText('33,3%')
+  await expect(page.locator('#sourceStats tr').filter({hasText:'Zynt'}).locator('td')).toHaveText(['1','1','1','0','0','0%'])
+  await expect(page.locator('#sourceStats tr').filter({hasText:'Podcast'}).locator('td')).toHaveText(['0','1','0','0','1','100%'])
+  await expect(page.locator('#scoreStats tr').filter({hasText:'80–100'}).locator('td')).toHaveText(['1','1','1','0','0','0%'])
+  await page.setViewportSize({width:340,height:780})
+  await page.locator('#salesFunnel [data-step=accepted]').click()
+  await expect(page.locator('#salesFunnel')).toContainText('Poza skanem')
+  for(const selector of ['html','#sourceStats','#scoreStats','#salesFunnel'])
+    expect(await page.locator(selector).evaluate(node=>node.scrollWidth-node.clientWidth)).toBeLessThanOrEqual(1)
+})
+
+test('a failed sales read never masquerades as zero conversions',async({page})=>{
+  await hosted(page)
+  await page.route('https://dashboard.test/dashboard/sales',route=>route.fulfill({status:503}))
+  await page.goto('https://dashboard.test/dashboard/analityka')
+  await expect(page.locator('#salesNotice')).toContainText('Nie udało się')
+  await expect(page.locator('#salesFunnel')).toBeHidden()
 })

@@ -1,3 +1,5 @@
+import { icpHTML, icpCSS, icpJS } from './icp-editor.ts'
+import { analyticsHTML, analyticsCSS, analyticsJS } from './analytics.ts'
 import { reminderHTML, editorHTML, reminderCSS, reminderJS } from './reminders.ts'
 import { guideHTML, guideCSS, guideJS } from './guide.ts'
 import { navHTML, navCSS, navigationJS } from './navigation.ts'
@@ -15,7 +17,7 @@ export const template=String.raw`<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
-<title>Sygnały grantowe · Waterflow</title>
+<title>Waterflow GTM engine</title>
 <style>
 ${inter}
 body{margin:0;background:#F4F5F7}
@@ -110,6 +112,8 @@ ${mapCSS}
 ${signalCSS}
 ${leadCSS}
 ${vendorCSS}
+${analyticsCSS}
+${icpCSS}
 </style>
 </head>
 <body>
@@ -117,8 +121,8 @@ ${vendorCSS}
       <div style="display: flex; align-items: center; gap: 10px">
         <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="7" fill="#0B5FD6"></rect><path d="M6 11c2.5 2 5.5 2 8 0s5.5-2 8 0M6 17c2.5 2 5.5 2 8 0s5.5-2 8 0" stroke="#FFFFFF" stroke-width="2" fill="none" stroke-linecap="round"></path></svg>
         <div>
-          <div style="font-size: 12px; color: #4B5563; font-weight: 500">Waterflow · GTM</div>
-          <h1 style="margin: 0; font-size: 20px; font-weight: 700">Sygnały grantowe</h1>
+          <div style="font-size: 12px; color: #4B5563; font-weight: 500">Sygnały grantowe</div>
+          <h1 style="margin: 0; font-size: 20px; font-weight: 700">Waterflow GTM engine</h1>
         </div>
       </div>
 
@@ -154,11 +158,13 @@ ${mapHTML}
 ${signalHTML}
 ${leadHTML}
 ${reminderHTML}
+${analyticsHTML}
 ${mailHTML}
 ${vendorHTML}
 ${guideHTML}
 </main>
 ${editorHTML}
+${icpHTML}
 <script type="application/json" id="waterflow-data">__WATERFLOW_DATA__</script>
 <script>
 'use strict'
@@ -245,6 +251,7 @@ function showWarnings(offline=false){
   banner.textContent=warnings.join(' ')
 }
 function savedResults(){
+  renderIcp()
   $('mode').replaceChildren({live:'Zapisany skan',demo:'Dane demonstracyjne',offline:'Import lokalny'}[data.mode])
   $('stamp').textContent=date(data.day)
   $('stamp').dateTime=data.day
@@ -358,8 +365,10 @@ ${guideJS}
 ${mailJS}
 ${navigationJS}
 ${reminderJS}
+${analyticsJS}
+${icpJS}
 
-let accepted=[],selectedKey=null,reviews=[],messageTimer,epoch=0
+let reviewsReady=false,accepted=[],selectedKey=null,reviews=[],messageTimer,epoch=0
 const saving=new Set()
 const storage='waterflow-reviews:'+location.pathname
 function notify(text){
@@ -384,6 +393,7 @@ function rebuild(){
   if(['leady','crm'].includes(main.dataset.view))renderLeads(accepted,selectedKey,data)
   if(main.dataset.view==='instrukcja')renderGuide(pending,data)
   if(main.dataset.view==='szkice')renderMail(accepted,pending,selectedKey,data)
+  if(main.dataset.view==='analityka')sales.report()
   tasks.render()
   updateLinks()
 }
@@ -399,8 +409,10 @@ async function syncReviews(){
     }else next=JSON.parse(localStorage.getItem(storage)||'[]')
     if(serial!==epoch)return
     if(!Array.isArray(next))throw Error()
+    const refresh=!reviewsReady||!$('reviewError').hidden
+    reviewsReady=true
     $('reviewError').hidden=true
-    if(JSON.stringify(next)!==JSON.stringify(reviews)){
+    if(refresh||JSON.stringify(next)!==JSON.stringify(reviews)){
       reviews=next
       rebuild()
     }
@@ -408,6 +420,7 @@ async function syncReviews(){
     if(serial!==epoch)return
     $('reviewError').textContent='Nie można odczytać decyzji SDR. Lista może być niepełna. Odśwież widok przed oceną.'
     $('reviewError').hidden=false
+    if(main.dataset.view==='analityka')sales.report()
   }
 }
 async function reviewSignal(row,decision){
@@ -450,6 +463,7 @@ route({initial:true})
 completeScan(activity)
 syncReviews()
 tasks.sync()
+sales.sync()
 
 
 if(data.hosted){
@@ -472,6 +486,7 @@ if(data.hosted){
     savedResults()
     rebuild()
   }
+  setupIcpEditor(loadResults)
   let busy=false,timer
   function schedule(){
     clearTimeout(timer)
@@ -493,7 +508,7 @@ if(data.hosted){
       const changed=data.localVersion?current.version!==data.localVersion:current.created!==data.created
       if(changed&&current.activity?.state!=='running')await loadResults()
       completeScan(current.activity)
-      await Promise.all([syncReviews(),tasks.sync()])
+      await Promise.all([syncReviews(),tasks.sync(),sales.sync()])
       $('lastCheck').dataset.error='false'
       $('lastCheck').textContent='Sprawdzono '+clock(Date.now(),true)
       $('checkStatus').dataset.error='false'

@@ -209,7 +209,7 @@ export const leadJS=String.raw`
     const tbody=byId('leadHistory')
     tbody.replaceChildren()
     tbody.parentNode.parentNode.scrollTop=0
-    const events=[],calls=new Set()
+    const events=rows.length?sales.history(rows[0].orgKey):[],calls=new Set()
     for(const row of rows){
       const {signal:s,call:c}=row
       if(s)events.push({at:s.at||'',name:signalLabel(row),detail:s.title,source:link(s.url,sourceLabel(row)),
@@ -331,7 +331,7 @@ export const leadJS=String.raw`
       const signed=group.filter(r=>r.signal?.kind==='signed').length
       if(signed)checks.append(check('Podpisane umowy w skanie — '+fmt(signed),true))
       if(row.matchedTopics?.length)checks.append(check('Wspólne tematy z naborem — '+labels(row.matchedTopics),true))
-      checks.append(check('Czy zespół obsługuje równolegle co najmniej trzy granty lub jedno złożone konsorcjum?',false))
+      checks.append(check('Sprawdź liczbę równolegle prowadzonych grantów (próg ICP · '+(data.icp?.minGrants??3)+') i złożoność konsorcjum.',false))
       checks.append(check('Kto zbiera dokumenty i z jakich narzędzi korzysta?',false))
     }
     const conditions=row.reasons.map(key=>reasons[key]||'Sprawdź warunki kontaktu.')
@@ -367,7 +367,7 @@ export const leadJS=String.raw`
     else footer.append(rejected?action('Przywróć sygnał','leadReturn',undo,true):
       action('Akceptuj sygnał','leadAccept',()=>reviewSignal(row,'accepted'),true),crm)
     record.dataset.key=row.key
-    record.replaceChildren(top,priority,grid,followup,footer)
+    record.replaceChildren(top,priority,...(approved&&!blocked?[sales.editor(row)]:[]),grid,followup,footer)
     byId('leadStage').textContent=stage
     history(group,reviews)
     enableCopy([row.org,summary,stage,hold?'Kontakt wstrzymany':'Wymagana ręczna weryfikacja',

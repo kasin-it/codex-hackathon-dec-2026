@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { cloudConnection } from '../activity.ts'
 import { writeAtomic } from '../atomic-file.ts'
 import { validWorkspace } from '../workspace.ts'
+import type { dashboardData } from './render.ts'
 
 export const key=z.string().regex(/^[0-9a-f]{20}$/)
 const input=z.strictObject({key,revision:key,decision:z.enum(['accepted','rejected','pending'])})
@@ -12,7 +13,7 @@ type Decision=z.infer<typeof input>
 export type Review=z.infer<typeof stored>
 
 // A CLI dashboard is scoped by its report directory. Eve uses an explicit workspace.
-export function dashboardFile(name:'reviews'|'followups',reportRoot?:string){
+export function dashboardFile(name:'reviews'|'followups'|'sales'|'icp',reportRoot?:string){
   if(process.env.VERCEL||process.env.VERCEL_ENV)return
   if(reportRoot)return resolve(reportRoot,name+'.json')
   const {WATERFLOW_STORAGE:mode,WATERFLOW_DIR:dir,WATERFLOW_WORKSPACE:workspace}=process.env
@@ -43,7 +44,7 @@ export async function currentSnapshot(reportRoot?:string){
     const html=readFileSync(resolve(reportRoot,'dashboard.html'),'utf8')
     const payload=html.match(/<script type="application\/json" id="waterflow-data">([\s\S]*?)<\/script>/)?.[1]
     if(!payload)throw Error('Missing dashboard data')
-    return JSON.parse(payload) as {created:string,rows:{key:string,revision:string,reasons?:string[]}[]}
+    return JSON.parse(payload) as ReturnType<typeof dashboardData>
   }
   const {dashboardQueue}=await import('../service.ts')
   const {dashboardData}=await import('./render.ts')

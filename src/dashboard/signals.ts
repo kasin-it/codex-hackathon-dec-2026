@@ -256,7 +256,7 @@ function comparePriority(a,b){
     source.value=Object.hasOwn(sources,id)?id:'all'
     search.value=''
     changed.checked=id==='changed'
-    sort.value='recent'
+    sort.value=data.icp?'score':'recent'
     resetPage()
   }
   for(const id of Object.keys(tabs)){

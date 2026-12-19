@@ -59,6 +59,10 @@ test('built HTTP channel authenticates session routes and isolates reviewers wit
   assert.equal((await fetch(panel+'/version')).status,401)
   assert.equal((await fetch(panel+'/followups')).status,401)
   assert.equal((await fetch(panel+'/followups',{method:'POST'})).status,401)
+  assert.equal((await fetch(panel+'/sales')).status,401)
+  assert.equal((await fetch(panel+'/sales',{method:'POST'})).status,401)
+  assert.equal((await fetch(panel+'/icp')).status,401)
+  assert.equal((await fetch(panel+'/icp',{method:'POST'})).status,401)
   assert.equal((await fetch(panel+'/reviews')).status,401)
   assert.equal((await fetch(panel+'/reviews',{method:'POST'})).status,401)
   const login=(password:string,returnTo?:string)=>fetch(panel+'/login',{method:'POST',
@@ -83,7 +87,7 @@ test('built HTTP channel authenticates session routes and isolates reviewers wit
   const report=await dashboard.text()
   assert.match(report,/Dashboard fixture/)
   const [{key,revision}]=JSON.parse(report.match(/id="waterflow-data">([\s\S]*?)<\/script>/)![1]).rows
-  for(const path of ['/sygnaly?filtr=pm','/leady?klucz='+key,'/crm?klucz='+key,'/szkice?klucz='+key,'/narzedzia','/przypomnienia','/instrukcja']){
+  for(const path of ['/sygnaly?filtr=pm','/leady?klucz='+key,'/crm?klucz='+key,'/szkice?klucz='+key,'/narzedzia','/przypomnienia','/analityka','/instrukcja']){
     const anon=await (await fetch(panel+path)).text()
     assert.ok(anon.includes('name="returnTo" value="/dashboard'+path+'"'),path)
     assert.doesNotMatch(anon,/Dashboard fixture/)
@@ -104,6 +108,23 @@ test('built HTTP channel authenticates session routes and isolates reviewers wit
   const list=await fetch(panel+'/reviews',{headers:{cookie}})
   assert.match(list.headers.get('cache-control')!,/no-store/)
   assert.deepEqual(await list.json(),{reviews:[review]})
+  const sale=await fetch(panel+'/sales',{method:'POST',
+    headers:{cookie,origin:new URL(panel).origin,'content-type':'application/json'},
+    body:JSON.stringify({key,revision,stage:'contact',reason:null})})
+  assert.equal(sale.status,200)
+  const {event}=await sale.json()
+  assert.equal(event.stage,'contact')
+  assert.deepEqual(await (await fetch(panel+'/sales',{headers:{cookie}})).json(),{events:[event]})
+  const settings={description:'Firmy prowadzące projekty B+R z partnerami',segments:['sme'],minGrants:2,
+    weights:{event:30,fit:30,scale:10,timing:15,contact:15}}
+  const saveIcp=(value:unknown)=>fetch(panel+'/icp',{method:'POST',
+    headers:{cookie,origin:new URL(panel).origin,'content-type':'application/json'},body:JSON.stringify(value)})
+  assert.deepEqual(await (await saveIcp(settings)).json(),{settings})
+  assert.deepEqual(await (await fetch(panel+'/icp',{headers:{cookie}})).json(),{settings})
+  const updated=await (await fetch(panel,{headers:{cookie}})).text()
+  assert.deepEqual(JSON.parse(updated.match(/id="waterflow-data">([\s\S]*?)<\/script>/)![1]).icp,settings)
+  assert.ok(!(await (await fetch(panel)).text()).includes(settings.description))
+  assert.deepEqual(await (await saveIcp(null)).json(),{settings:null})
   assert.equal((await (await fetch(panel+'/version',{headers:{cookie}})).json()).created,created)
   assert.equal((await create({authorization:'Bearer '+cookie.split('=')[1]})).status,401)
   assert.equal((await create(await headers('alice','other'))).status,401)

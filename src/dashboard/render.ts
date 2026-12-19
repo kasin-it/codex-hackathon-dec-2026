@@ -3,7 +3,9 @@ import { briefPreparation, currentPreparations, type Preparation } from '../prep
 import { rankContacts } from '../directory/rank.ts'
 import { scenarioOf } from '../sdr-brief.ts'
 import { organizationRows } from './organizations.ts'
-import { scoreLeads } from './scoring.ts'
+import { scoreFromInputs, scoringInputs } from './scoring.ts'
+import { defaultIcp, type Icp } from './icp.ts'
+import { readIcp } from './icp-store.ts'
 import { vendorConfig, vendorCounts } from './vendors.ts'
 import { template } from './template.ts'
 import { warsawDay, type Input, type Lead } from '../pipeline.ts'
@@ -38,7 +40,7 @@ export function dashboardData(batch:Queue, outdated:boolean, attempted?:(row:Lea
   const entries=organizationRows(batch.rows,batch.data.clients)
   const stale=outdated||batch.day!==warsawDay()
   const generated=currentPreparations(entries,includePreviews&&!stale?batch.preparations:undefined,batch.day)
-  const scores=scoreLeads(entries,batch.day)
+  const inputs=scoringInputs(entries,batch.day)
   return {
     config:vendorConfig(batch.mode), feeds:vendorCounts(batch),
     mode:batch.mode, day:batch.day, created:batch.created, activity:dashboardActivity(batch.activity),
@@ -50,8 +52,9 @@ export function dashboardData(batch:Queue, outdated:boolean, attempted?:(row:Lea
     rows:entries.map(({row,orgKey,nip,ambiguous,contacts,client})=>{
       const {key,lane,org,signal,call,matchedTopics,action,status,reasons}=row
       const prepared=generated.get(key)
+      const scoringInput=inputs.get(key)!
       return {key,revision:row.revision,scenario:scenarioOf(row),lane,org,orgKey,nip,ambiguous,signal,call,matchedTopics,action,status,reasons,
-        score:scores.get(key),
+        scoringInput,score:scoreFromInputs(scoringInput,defaultIcp),
         preparation:briefPreparation(prepared),
         mail:includePreviews&&!ambiguous?prepared?.draft??previewMail(row)??undefined:undefined,
         clientId:client && handles.get(client.id), changed:changed.has(key),
@@ -60,7 +63,18 @@ export function dashboardData(batch:Queue, outdated:boolean, attempted?:(row:Lea
   }
 }
 
-export function renderDashboard(data:ReturnType<typeof dashboardData>, hosted=false) {
+type View=ReturnType<typeof dashboardData> & {localVersion?:number|string,icp?:Icp|null,icpUnavailable?:boolean}
+
+// Apply private workspace preferences only to the served view. Standalone files keep the defaults.
+export async function hostedDashboard(view:View,root?:string){
+  const settings=await readIcp(root).catch(()=>undefined)
+  const outdated=view.rows.some(r=>!r.scoringInput)
+  if(settings===undefined||outdated)return renderDashboard({...view,icp:null,icpUnavailable:true},true)
+  const rows=settings?view.rows.map(r=>({...r,score:scoreFromInputs(r.scoringInput,settings)})):view.rows
+  return renderDashboard({...view,icp:settings,icpUnavailable:false,rows},true)
+}
+
+export function renderDashboard(data:View, hosted=false) {
   // A scraped title may contain a script closing tag or a replacement string.
   const json=JSON.stringify({...data,hosted}).replaceAll('<','\\u003c')
   return template.replace('__WATERFLOW_DATA__',()=>json)

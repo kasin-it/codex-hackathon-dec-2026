@@ -1,4 +1,4 @@
-# Waterflow · Polish grant leads
+# Waterflow GTM engine
 
 Waterflow finds organizations preparing or managing grants, records the evidence and drafts a Polish follow-up. Start with the [four interactive scenarios](docs/Waterflow-pipelines.html). Each one shows the source, prospect, proposed offer and reason to hold.
 
@@ -60,6 +60,12 @@ Start with the ideal customer profile (ICP) above the [graph](https://waterflow-
 - **Prioritize.** Sort **Sygnały** or **Leady i brief** by highest score. Open the brief to see what contributed to the [0–100 score](src/dashboard/scoring.ts). Always check contact permission separately.
 - **Review.** [Szkice maili](https://waterflow-gtm.vercel.app/dashboard/szkice) shows read-only drafts and suggested wording. Accepting a signal records a decision. Copy the brief manually into your CRM.
 - **Follow up.** In the brief, choose **Zaplanuj follow-up**. Set a date and add an optional note of up to 240 characters. [Przypomnienia](https://waterflow-gtm.vercel.app/dashboard/przypomnienia) groups tasks by **Zaległe**, **Na dziś** and **Zaplanowane**. Edit a task there or mark it complete to remove it from the active list. No reminder triggers email. Notes stay out of exported HTML and copied briefs.
+
+- **Configure ICP.** On **Graf**, open **Edytuj ICP**. Write a description, choose target segments and the minimum number of signed agreements, then divide 100 points among event strength, fit, scale, timing and contact. **Zapisz i przelicz** reranks the saved scan without a new collection. The description guides the reader. Only structured criteria affect scores. To return to the original profile, choose **Przywróć domyślne** and save.
+- **Track sales.** Accept a signal, select **Etap sprzedaży** in the brief, then choose **Zapisz etap**. Mark a lost opportunity with its reason. Changes apply across the organization and appear in CRM history. A stage update never sends mail.
+- **Measure results.** In **Analityka** (`/dashboard/analityka`), expand a stage or score band to inspect organizations. The funnel counts each organization once, including sales history outside the current scan. Conversion counts transitions recorded in order. Skipped stages are left blank in the history. The latest status determines wins and losses. The first manual stage freezes attribution for the tables. The current score chart always uses each organization's highest score from the latest scan.
+
+Apply [migration 007](src/storage/007_sales.sql) and [migration 008](src/storage/008_icp.sql) for hosted sales history and ICP settings. See [storage permissions](src/storage/README.md). Local reports use separate private files. Standalone HTML keeps the default ICP and excludes saved sales history.
 
 Active pages check for new data every 30 seconds in production, 10 seconds on loopback and 5 seconds during a scan or while its progress panel is open.
 
