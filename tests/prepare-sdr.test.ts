@@ -8,6 +8,8 @@ import {prepareSdr} from '../src/prepare-sdr.ts'
 import {agentAction,dashboardQueue} from '../src/service.ts'
 import {saveBatch} from '../src/storage.ts'
 import {tempDir} from './temp-dir.ts'
+import {icpEndpoint} from '../src/dashboard/icp-store.ts'
+import {defaultIcp} from '../src/dashboard/icp.ts'
 
 const day=warsawDay()
 const grant=(org:string,id:string)=>({id,org,kind:'signed',title:'Grant B+R',at:day,url:'https://example.org/'+id,evidence:'Podpisana umowa'})
@@ -83,6 +85,12 @@ test('snapshot to MCP and dashboard keeps drafts reviewer-only and rechecks opt-
   assert.match(JSON.stringify(brief),/Nowy program badawczy/)
   assert.doesNotMatch(JSON.stringify(brief),/Roboczy e-mail|untrusted raw source/)
   const list=()=>agentAction('briefs',{scope:'all',preparedOnly:true})
+  const settings={...defaultIcp,weights:{event:100,fit:0,scale:0,timing:0,contact:0}}
+  const response=await icpEndpoint(new Request('https://dashboard.test/dashboard/icp',{method:'POST',
+    headers:{origin:'https://dashboard.test','content-type':'application/json'},body:JSON.stringify(settings)}))
+  assert.equal(response.status,200)
+  assert.match(JSON.stringify(await agentAction('brief',{key})),/"points":100/)
+  assert.match(JSON.stringify(await list()),/"points":100/)
   assert.match(JSON.stringify(await list()),/Pytanie o harmonogram/)
   assert.doesNotMatch(JSON.stringify(await list()),/Roboczy e-mail/)
   assert.doesNotMatch(JSON.stringify(await agentAction('draft',{key,revision:'0'.repeat(20)})),/Roboczy e-mail/)

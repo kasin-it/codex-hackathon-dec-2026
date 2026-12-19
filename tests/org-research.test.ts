@@ -43,6 +43,18 @@ test('research requires an exact public organization and rejects domain conflict
   assert.equal(calls.length,0)
 })
 
+test('outside the news list, podcast search requires a matching public RAD-on institution',async t=>{
+  const calls=mock(t,()=>undefined)
+  const organization='Akademia Testowa'
+  const registry={org:organization,url:'https://radon.nauka.gov.pl/opendata/polon/institutions?institutionUuid=bb012345-12ab-4cde-8501-123456789012'}
+  await researchOrganization({organization:'Inna szkoła',registry})
+  await researchOrganization({organization,registry:{...registry,url:registry.url.replace('gov.pl','gov.pl.example.com')}})
+  assert.equal(calls.length,0)
+  await researchOrganization({organization:organization.toUpperCase(),registry})
+  assert.deepEqual(calls.map(c=>c.hostname).sort(),['itunes.apple.com','radionaukowe.pl'])
+  assert.equal(calls.find(c=>c.hostname==='itunes.apple.com')?.searchParams.get('term'),organization)
+})
+
 test('official news excludes off-site links, stale or invalid dates, contact details and duplicate URLs',async t=>{
   const page=[tile('/grant?token=private#tracking','Grant <script>private</script>NCN'),tile('/grant'),
     tile('https://civitas.edu.pl.other.site/grant'),tile('https://user:pass@civitas.edu.pl/login'),

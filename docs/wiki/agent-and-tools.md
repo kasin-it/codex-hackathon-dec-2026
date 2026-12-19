@@ -61,6 +61,8 @@ The [SDR preparation step](../../src/prepare-sdr.ts) runs after successful colle
 
 The [Luna adapter](../../src/luna-sdr.ts) sends only categorical facts to AI Gateway. The model chooses an offer and question. Local code adds dates and approved public references. Unchanged evidence can reuse the result for up to seven days. A stale snapshot, changed evidence, opt-out or identity conflict hides it. Inference failures leave the original template available where permitted. Opening a page, polling or reading a brief never invokes the model. In **Szkice maili**, select **GPT-6 Luna** to inspect saved results. The generated text is separate from the delivery queue.
 
+Automatic podcast searches also support organizations with an exact name match in the public RAD-on register. Only the canonical institution name is searched. Official news still requires a reviewed index. The scanner and MCP brief tools use the saved ICP weights, with default scoring and a diagnostic if the settings are unavailable.
+
 See the [production source audit](scan-health.md) for the initial coverage and evidence of scheduled execution.
 
 On 19 December 2026 the owner requested separate dashboard pages, automatic polling and email previews without delivery. The hosted dashboard and trusted cloud mirror show the draft from the pipeline where available. Other supported signals can show suggested copy that never enters the delivery queue. The standalone export excludes these messages. The SDR guide uses a current signal from the queue.

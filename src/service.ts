@@ -1,4 +1,6 @@
 import { organizationRows, organizationProfile } from './dashboard/organizations.ts'
+import { scoreLeads } from './dashboard/scoring.ts'
+import { readIcp } from './dashboard/icp-store.ts'
 import { sdrBrief } from './sdr-brief.ts'
 import { briefPreparation, currentPreparations, preparationSchema, type Entries } from './preparation.ts'
 import { briefFilters, lastChanges, listBriefs, recordChanges } from './sdr-queue.ts'
@@ -44,8 +46,10 @@ async function prepareBatch(entries:Entries,batch:Snapshot,last:Snapshot|undefin
   try{
     const {readReviews}=await import('./dashboard/reviews.ts')
     const {prepareSdr}=await import('./prepare-sdr.ts')
-    const reviews=await readReviews()
-    const {preparations,counts}=await prepareSdr({entries,day:batch.day,previous:last,enabled,reviews})
+    const [reviews,settings]=await Promise.all([readReviews(),readIcp().catch(()=>undefined)])
+    const scores=scoreLeads(entries,batch.day,settings??undefined)
+    const {preparations,counts}=await prepareSdr({entries,day:batch.day,previous:last,enabled,reviews,scores})
+    if(settings===undefined)batch.warnings.push('sdr.icp')
     batch.preparations=preparations
     Object.assign(batch.counts,counts)
     if(counts.sdrFailed)batch.warnings.push('sdr.gateway')
@@ -182,10 +186,14 @@ export async function agentAction(action:Action,args:Args,scheduled=false):Promi
     const entries=organizationRows(queue(batch,clients,today).rows,clients)
     if(action==='organization')return {...info,...organizationProfile(entries,args.query!.trim(),args.page)}
     const prepared=currentPreparations(entries,info.stale?undefined:batch.preparations,today)
-    if(action==='brief')return {...info,...sdrBrief(entries,args.key!,today,info.stale),preparation:briefPreparation(prepared.get(args.key!))}
-    if(action==='briefs'){
+    if(action==='brief'||action==='briefs'){
+      const settings=demo?null:await readIcp().catch(()=>undefined)
+      const scores=scoreLeads(entries,batch.day,settings??undefined)
+      const details={...info,icpUnavailable:settings===undefined}
+      if(action==='brief')return {...details,...sdrBrief(entries,args.key!,today,info.stale),
+        score:scores.get(args.key!),preparation:briefPreparation(prepared.get(args.key!))}
       if(demo)batch.changedKeys=entries.map(e=>e.row.key)
-      return {...info,...listBriefs(entries,batch,today,args,prepared)}
+      return {...details,...listBriefs(entries,batch,today,args,prepared,scores)}
     }
     const rows=entries.map(e=>e.row)
     if(action==='scan'){

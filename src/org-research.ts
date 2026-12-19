@@ -2,7 +2,7 @@ import {load} from 'cheerio'
 import {z} from 'zod'
 import {readPublicFeed,searchCompanyMedia,type MediaItem} from './company-media.ts'
 import {normalize} from './normalize.ts'
-import {warsawDay} from './pipeline.ts'
+import {warsawDay,type Contact} from './pipeline.ts'
 
 type Site={names:string[],url:string,html?:[row:string,title:string,date:string]}
 const sites:Site[]=[
@@ -26,8 +26,16 @@ const sites:Site[]=[
   {names:['Innology'],url:'https://www.innology.pro/',html:['.mosaic a[href^="/czytelnia/"]','h3','time']}
 ]
 const siteFor=(organization:string)=>sites.find(site=>site.names.some(name=>normalize(name)===normalize(organization)))
+type Registry=Pick<Contact,'org'|'url'>
+// The scanner supplies directory rows matched by organizationRows. Only an
+// exact public registry name may be used for a podcast search outside sites.
+export function registryMatch(organization:string,contacts:Registry[]){
+  return contacts.find(c=>normalize(c.org)===normalize(organization)&&
+    /^https:\/\/radon\.nauka\.gov\.pl\/opendata\/polon\/institutions\?institutionUuid=[a-f0-9-]{36}$/i.test(c.url)&&
+    z.uuid().safeParse(c.url.split('=')[1]).success)
+}
 export const supportsResearch=(organization:string):boolean=>!!siteFor(organization)
-type Query={organization:string,person?:string,domain?:string,day?:string,signal?:AbortSignal}
+type Query={organization:string,person?:string,domain?:string,day?:string,signal?:AbortSignal,registry?:Registry}
 export type ResearchItem=(MediaItem|Omit<MediaItem,'kind'|'relation'>&{kind:'news',relation:'official_site'})&{date:string}
 type Result={items:ResearchItem[],warnings:string[]}
 const clean=(s:string)=>s.replace(/\s+/gu,' ').trim()
@@ -105,20 +113,22 @@ export async function organizationNews(organization:string,day=warsawDay()){
 export async function researchOrganization(input:Query):Promise<Result>{
   const day=input.day??warsawDay()
   const site=siteFor(input.organization)
-  if(!site||input.domain&&host(input.domain)!==host(new URL(site.url).hostname))
+  const registry=input.registry&&registryMatch(input.organization,[input.registry])
+  const canonical=site?.names[0]??registry?.org
+  if(!canonical||input.domain&&(!site||host(input.domain)!==host(new URL(site.url).hostname)))
     return {items:[],warnings:['Brak potwierdzonego źródła organizacji']}
   if(input.signal?.aborted||!z.iso.date().safeParse(day).success)
     return {items:[],warnings:['Pominięto wyszukiwanie organizacji']}
   const timeout=AbortSignal.timeout(8000)
   const signal=input.signal?AbortSignal.any([input.signal,timeout]):timeout
   const [official,media]=await Promise.allSettled([
-    news(site,day,signal),
-    searchCompanyMedia({organization:site.names[0],person:input.person,signal})
+    site?news(site,day,signal):Promise.resolve([]),
+    searchCompanyMedia({organization:canonical,person:input.person,signal})
   ])
   const warnings:string[]=[]
   const items:ResearchItem[]=[]
   if(official.status==='fulfilled')items.push(...official.value)
-  else warnings.push('Aktualności · '+new URL(site.url).hostname)
+  else if(site)warnings.push('Aktualności · '+new URL(site.url).hostname)
   if(media.status==='fulfilled'){
     warnings.push(...media.value.warnings)
     for(const entry of media.value.items){

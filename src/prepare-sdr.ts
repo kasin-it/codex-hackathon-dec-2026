@@ -3,7 +3,7 @@ import {previewMail} from './dashboard/mail-copy.ts'
 import type {Review} from './dashboard/reviews.ts'
 import {isNamedStaff} from './directory/rank.ts'
 import {generateLunaSdr} from './luna-sdr.ts'
-import {researchOrganization,supportsResearch} from './org-research.ts'
+import {registryMatch,researchOrganization,supportsResearch} from './org-research.ts'
 import {currentPreparations,eligibleGroup,evidenceKey,preparationSchema,type Entries,type Preparation} from './preparation.ts'
 import {scenarioOf} from './sdr-brief.ts'
 
@@ -80,9 +80,11 @@ export async function prepareSdr({day,entries,previous,reviews,enabled,research=
   await Promise.all(selected.map(async({entry:{row},group,researchable})=>{
     try{
       const sources=relatedSources(group,day)
-      if(researchable){
+      const institution=registryMatch(row.org,row.directory)
+      if(researchable||institution){
         counts.sdrResearch++
-        const result=await research({organization:row.org,day,signal}).catch(()=>null)
+        const registry=institution&&{org:institution.org,url:institution.url}
+        const result=await research({organization:row.org,day,signal,registry}).catch(()=>null)
         if(!result||result.warnings.length)counts.sdrResearchPartial++
         for(const item of result?.items??[]){
           if(sources.some(s=>s.url===item.url))continue

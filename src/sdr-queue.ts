@@ -3,6 +3,7 @@ import type { organizationRows } from './dashboard/organizations.ts'
 import type { Lead } from './pipeline.ts'
 import { sdrBrief } from './sdr-brief.ts'
 import { briefPreparation, type Preparation } from './preparation.ts'
+import type { Score } from './dashboard/scoring.ts'
 
 const key=z.string().regex(/^[0-9a-f]{20}$/)
 export const lastChanges=z.record(key,z.object({
@@ -39,7 +40,7 @@ export function recordChanges(rows:Identity[],day:string,prior?:History&{rows:Id
 }
 
 export function listBriefs(entries:ReturnType<typeof organizationRows>,batch:History,today:string,
-  filters:z.infer<typeof briefFilters>, prepared=new Map<string,Preparation>()){
+  filters:z.infer<typeof briefFilters>, prepared:Map<string,Preparation>, scores:Map<string,Score>){
   const {since,scope=since?'all':'latest',lane,page=1}=filters
   const history=changesFor(batch)
   const latest=new Set(batch.changedKeys)
@@ -53,11 +54,12 @@ export function listBriefs(entries:ReturnType<typeof organizationRows>,batch:His
   })
   const rank=(row:Lead)=>row.status==='review'?0:row.lane==='monitor'?3:row.call?1:2
   rows.sort((a,b)=>(history[b.key]?.day??'').localeCompare(history[a.key]?.day??'')||
-    rank(a)-rank(b)||(a.call?.deadline??a.signal?.expires??'9999').localeCompare(b.call?.deadline??b.signal?.expires??'9999')||
+    (scores.get(b.key)?.points??0)-(scores.get(a.key)?.points??0)||rank(a)-rank(b)||
+    (a.call?.deadline??a.signal?.expires??'9999').localeCompare(b.call?.deadline??b.signal?.expires??'9999')||
     a.key.localeCompare(b.key))
   const briefs=rows.slice(offset,offset+size).map(row=>({
     lastChange:history[row.key]??null,...sdrBrief(entries,row.key,today,batch.day!==today),
-    preparation:briefPreparation(prepared.get(row.key))
+    preparation:briefPreparation(prepared.get(row.key)),score:scores.get(row.key)
   }))
   return {total:rows.length,scope,page,nextPage:offset+size<rows.length?page+1:null,briefs}
 }
