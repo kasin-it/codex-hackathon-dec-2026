@@ -12,7 +12,7 @@ export default defineTool({
     try{
       const data=await dashboardQueue()
       if(!data)return {saved:false}
-      return {saved:true,created:data.created,counts:data.counts,activity:data.activity,
+      return {saved:true,created:data.created,changedLeads:data.changedKeys?.length??0,counts:data.counts,activity:data.activity,
         warnings:data.failed,reviewable:data.rows.filter(r=>r.status==='review').length,
         delivery:'manual CLI only'}
     }catch{throw Error('Could not read the latest scan.')}

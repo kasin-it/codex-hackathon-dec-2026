@@ -47,6 +47,7 @@ export async function pipelineStatus(demo:boolean){
   const entries=organizationRows(batch.rows,batch.data.clients)
   return {...info(batch),snapshot:true,activity:progress(batch.activity),counts:batch.counts,
     organizations:new Set(entries.map(e=>e.orgKey)).size,leads:entries.length,
+    changedLeads:demo?entries.length:batch.changedKeys?.length??0,
     review:entries.filter(e=>e.row.status==='review').length,
     lanes:Object.fromEntries([...Map.groupBy(entries,e=>e.row.lane)].map(([lane,rows])=>[lane,rows.length]))}
 }

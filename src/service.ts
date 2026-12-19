@@ -1,4 +1,6 @@
 import { organizationRows, organizationProfile } from './dashboard/organizations.ts'
+import { sdrBrief } from './sdr-brief.ts'
+import { briefFilters, lastChanges, listBriefs, recordChanges } from './sdr-queue.ts'
 import { readActivity, startActivity } from './activity.ts'
 import { z } from 'zod'
 import fixture from '../fixtures/demo.json' with { type: 'json' }
@@ -9,6 +11,8 @@ import type { Queue } from './dashboard/render.ts'
 const key = z.string().regex(/^[0-9a-f]{20}$/)
 const requests = {
   scan: z.strictObject({}),
+  brief: z.strictObject({key}),
+  briefs: briefFilters,
   organization: z.strictObject({query:z.string().trim().min(1).max(240),page:z.int().min(1).max(100000).optional()}),
   list: z.strictObject({ query: z.string().trim().max(160).optional() }),
   show: z.strictObject({ key }),
@@ -21,10 +25,11 @@ const snapshot = inputSchema.pick({ signals:true, calls:true }).required().exten
     email:z.string(),phone:z.string(),candidate:z.email().optional(),provider:z.literal('BetterContact').optional(),url:z.url({protocol:/^https?$/})})).default([]),
   warnings:z.array(z.string()).default([]),
   changedKeys:z.array(key).default([]),
+  lastChanges:lastChanges.optional(),
 })
 
 type Action = keyof typeof requests
-type Args = { key?:string, query?:string, revision?:string, page?:number }
+type Args = { key?:string, query?:string, revision?:string } & z.infer<typeof briefFilters>
 type Snapshot = z.infer<typeof snapshot>
 const limit = 8
 
@@ -143,15 +148,20 @@ export async function agentAction(action:Action,args:Args,scheduled=false):Promi
     // Recheck permissions on every read. Candidate addresses stay separate from client profiles.
     const entries=organizationRows(queue(batch,clients,today).rows,clients)
     if(action==='organization')return {...info,...organizationProfile(entries,args.query!.trim(),args.page)}
+    if(action==='brief')return {...info,...sdrBrief(entries,args.key!,today,info.stale)}
+    if(action==='briefs'){
+      if(demo)batch.changedKeys=entries.map(e=>e.row.key)
+      return {...info,...listBriefs(entries,batch,today,args)}
+    }
     const rows=entries.map(e=>e.row)
     if(action==='scan'){
       stage='snapshot saving'
       if(activity){
         activity.update('save','running')
         const previous=await loadBatch()
-        const last=previous===null?[]:queue(snapshot.parse(previous),clients,today).rows
-        const seen=new Set(last.map(row=>row.revision))
-        batch.changedKeys=rows.filter(row=>!seen.has(row.revision)).map(row=>row.key)
+        const last=previous===null?undefined:snapshot.parse(previous)
+        const prior=last&&{...last,rows:queue(last,clients,last.day).rows}
+        Object.assign(batch,recordChanges(rows,batch.day,prior))
         await saveBatch(batch)
         await activity.finish(true,rows.length)
       }
