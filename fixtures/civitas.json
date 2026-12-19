@@ -1,0 +1,14 @@
+{
+  "clients": [
+    {
+      "id": "civitas",
+      "org": "Uniwersytet Civitas",
+      "pilot": true,
+      "topics": ["higher-education", "education"],
+      "audience": ["university"],
+      "region": "mazowieckie",
+      "alerts": true,
+      "permission": "unknown"
+    }
+  ]
+}

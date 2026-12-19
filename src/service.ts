@@ -2,6 +2,7 @@ import { z } from 'zod'
 import fixture from '../fixtures/demo.json' with { type: 'json' }
 import { buildQueue, inputSchema, warsawDay, type Input, type Lead } from './pipeline.ts'
 import { loadBatch, saveBatch } from './storage.ts'
+import type { Queue } from './dashboard/render.ts'
 
 const key = z.string().regex(/^[0-9a-f]{20}$/)
 const requests = {
@@ -13,6 +14,10 @@ const requests = {
 const snapshot = inputSchema.pick({ signals:true, calls:true }).required().extend({
   version:z.literal(1), day:z.iso.date(), created:z.iso.datetime(),
   counts:z.record(z.string(),z.number().int().nonnegative()),
+  contacts:z.array(z.object({org:z.string(),nip:z.string().optional(),contact:z.string(),role:z.string(),
+    email:z.string(),phone:z.string(),url:z.url({protocol:/^https?$/})})).default([]),
+  warnings:z.array(z.string()).default([]),
+  changedKeys:z.array(key).default([]),
 })
 
 type Action = keyof typeof requests
@@ -26,17 +31,33 @@ function serverClients() {
   return clients
 }
 
+function queue(batch:Snapshot,clients:Input['clients'],today:string) {
+  const data={signals:batch.signals,calls:batch.calls,clients}
+  return {data,rows:buildQueue(data,batch.contacts,today)}
+}
+
+export async function dashboardQueue():Promise<Queue|null>{
+  const stored=await loadBatch()
+  if(stored===null)return null
+  const batch=snapshot.parse(stored)
+  return {mode:'live',day:batch.day,created:batch.created,counts:batch.counts,
+    failed:batch.warnings,changedKeys:batch.changedKeys,...queue(batch,serverClients(),warsawDay())}
+}
+
 function brief(row:Lead) {
   return {
     key:row.key, revision:row.revision, org:row.org.slice(0,160),
     lane:row.lane, kind:row.signal?.kind, status:row.status, action:row.action,
-    eventDate:row.signal?.at, deadline:row.call?.deadline, partnerCutoff:row.signal?.expires,
+    pilot:row.client?.pilot,
+    eventDate:row.signal?.at, deadline:row.call?.deadline, partnerCutoff:row.signal?.kind==='intent'?row.signal.expires:undefined,
+    jobDeadline:row.signal?.kind==='context'?row.signal.expires:undefined,
   }
 }
 function inspect(row:Lead) {
   const {signal,call}=row
   return {
     ...brief(row), reasons:row.reasons, matchedTopics:row.matchedTopics,
+    publicContactCandidates:row.reasons.includes('opt-out')?[]:row.directory.slice(0,5),
     signal:signal && {
       title:signal.title.slice(0,400), applicationId:signal.applicationId,
       url:signal.url, evidence:signal.evidence.slice(0,600),
@@ -79,18 +100,18 @@ export async function agentAction(action:Action,args:Args):Promise<unknown>{
     if(demo){
       const data = inputSchema.parse(fixture)
       clients=data.clients
-      batch={version:1,day:'2026-12-19',created:'2026-12-19T00:00:00.000Z',
-        counts:{signals:data.signals.length,calls:data.calls.length},signals:data.signals,calls:data.calls}
+      batch=snapshot.parse({version:1,day:'2026-12-19',created:'2026-12-19T00:00:00.000Z',
+        counts:{signals:data.signals.length,calls:data.calls.length},signals:data.signals,calls:data.calls})
     }else{
       clients=serverClients()
       if(action==='scan'){
         stage='source collection'
         const start=new Date()
         const {collect}=await import('./sources.ts')
-        const {data,failed,counts}=await collect({signals:[],calls:[],clients:[]})
+        const {data,failed,counts,contacts,warnings}=await collect({signals:[],calls:[],clients})
         if(failed.length)return {mode,failed,counts,saved:false,partial:true,leads:[]}
         batch=snapshot.parse({version:1,day:warsawDay(start),created:start.toISOString(),
-          signals:data.signals,calls:data.calls,counts})
+          signals:data.signals,calls:data.calls,counts,contacts,warnings})
       }else{
         stage='snapshot loading'
         const stored=await loadBatch()
@@ -99,14 +120,20 @@ export async function agentAction(action:Action,args:Args):Promise<unknown>{
       }
     }
     const today=demo?batch.day:warsawDay()
-    const info={mode,day:batch.day,created:batch.created,stale:batch.day!==today}
+    const info={mode,day:batch.day,created:batch.created,stale:batch.day!==today,warnings:batch.warnings}
     stage='lead matching'
     // Recheck the latest client permissions on every read. Only public evidence
     // and source counts are persisted in the snapshot.
-    const rows=buildQueue({signals:batch.signals,calls:batch.calls,clients},[],today)
+    const {rows}=queue(batch,clients,today)
     if(action==='scan'){
       stage='snapshot saving'
-      if(!demo)await saveBatch(batch)
+      if(!demo){
+        const previous=await loadBatch()
+        const last=previous===null?[]:queue(snapshot.parse(previous),clients,today).rows
+        const seen=new Set(last.map(row=>row.revision))
+        batch.changedKeys=rows.filter(row=>!seen.has(row.revision)).map(row=>row.key)
+        await saveBatch(batch)
+      }
       const lanes:Record<string,number>={}
       for(const row of rows)lanes[row.lane]=(lanes[row.lane]??0)+1
       return {...info,saved:!demo,partial:false,failed:[],counts:batch.counts,lanes,...list(rows)}

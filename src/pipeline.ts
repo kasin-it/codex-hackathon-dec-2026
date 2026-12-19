@@ -8,7 +8,8 @@ const list = z.array(value)
 export const profile = z.strictObject({
   id: value, org: value, nip: z.string().regex(/^\d{10}$/).optional(),
   topics: list.default([]), audience: list.default([]), region: value.optional(),
-  alerts: z.boolean().default(false), contact: value.optional(), email: z.email().optional(),
+  alerts: z.boolean().default(false), pilot: z.boolean().optional(),
+  contact: value.optional(), email: z.email().optional(),
   role: value.optional(), roleSource: url.optional(), roleVerified: z.boolean().default(false),
   permission: z.enum(['unknown','opted-out','granted']).default('unknown'),
   purposes: z.array(z.enum(['award','retry','intent','alert'])).default([]),
@@ -58,7 +59,7 @@ function draft(lane:Lane, s?:Signal, c?:Call){
   if(lane==='award'){
     subject='Dokumenty do pierwszego raportu'
     const reference=s?.applicationId||project
-    body='Czy przy pierwszym raporcie dla projektu '+reference+' przydałaby się Państwu lista dokumentów z terminami i osobami odpowiedzialnymi za ich dostarczenie? Możemy rozpisać jeden wymóg na przykładzie zanonimizowanego fragmentu podpisanej umowy. Czy warto umówić się na 20 minut?'
+    body='Przy pierwszym raporcie dla projektu '+reference+' możemy rozpisać wymagane dokumenty, terminy i osoby odpowiedzialne. Czy przesłać przykładową listę do sprawdzenia?'
   }else if(lane==='intent'){
     subject='Przygotowanie wniosku i załączników'
     body='W nawiązaniu do informacji „'+project+'” chciałbym zapytać, jak zbierają Państwo załączniki do wniosku. Możemy przygotować krótką listę dokumentów, osób odpowiedzialnych i terminów. Czy byłaby pomocna?'
@@ -89,6 +90,7 @@ export function buildQueue(input:Input, contacts:Contact[], today:string){
     const suppressed=blocked.some(b=>norm(b.org)===norm(org)||(b.nip&&b.nip===(p?.nip??s?.nip))||
       (b.email&&b.email.toLowerCase()===p?.email?.toLowerCase()))
     if(suppressed)reasons.push('opt-out')
+    if(p?.pilot)reasons.push('pilot profile')
     if(conflict)reasons.push('conflicting decision or identity')
     if(lane==='monitor')reasons.push('no current actionable event')
     if(s?.kind==='selected')reasons.push('confirm signed agreement')
@@ -100,7 +102,7 @@ export function buildQueue(input:Input, contacts:Contact[], today:string){
     const message=suppressed||conflict?null:draft(lane,s,c)
     const matchedTopics=c?.topics.filter(t=>(s?.topics?.length?s.topics:p?.topics||[]).includes(t))
     const key=digest(s?['event',s.applicationId||s.id,norm(org)]:['alert',p!.id,c!.id])
-    const action=lane==='award'?(s?.kind==='selected'?'Confirm signing before planning the first report':'Offer a first-report checklist and a 20-minute call'):
+    const action=lane==='award'?(s?.kind==='selected'?'Confirm signing before planning the first report':'Offer a first-report checklist by email'):
       lane==='retry'?(c?'Recheck appeals, compare call criteria and reusable sections':'Monitor new rounds and appeals'):
       lane==='intent'?'Verify the plan and deadline. Offer a partner document checklist':
       lane==='alert'?'Check live eligibility and deadline. Offer an application plan':'Monitor for an explicit decision or plan'

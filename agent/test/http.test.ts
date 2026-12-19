@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { randomBytes } from 'node:crypto'
+import { randomBytes, scryptSync } from 'node:crypto'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { SignJWT } from 'jose'
 import { spawn } from 'node:child_process'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -16,8 +19,19 @@ test('built HTTP channel authenticates session routes and isolates reviewers wit
   await new Promise<void>(resolve=>probe.close(()=>resolve()))
   const base='http://127.0.0.1:'+port+'/eve/v1'
   const secret=randomBytes(32).toString('hex')
+  const dir=mkdtempSync(join(tmpdir(),'waterflow-app-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const salt=randomBytes(16).toString('hex'),password=randomBytes(24).toString('hex')
+  const hash=salt+'.'+scryptSync(password,salt,32).toString('hex')
+  const created=new Date().toISOString()
+  mkdirSync(join(dir,'snapshots'))
+  writeFileSync(join(dir,'snapshots/demo.json'),JSON.stringify({
+    version:1,day:created.slice(0,10),created,counts:{intent:1},calls:[],
+    signals:[{id:'one',org:'Dashboard fixture',title:'Grant project',kind:'intent',url:'https://example.org/',evidence:'sample'}]
+  }))
   const server=spawn('./node_modules/.bin/eve',['start','--host','127.0.0.1','--port',String(port),'--no-schedules'],{
-    env:{ PATH:process.env.PATH, HOME:process.env.HOME, WATERFLOW_WORKSPACE:'demo', WATERFLOW_DEMO:'1', WATERFLOW_JWT_SECRET:secret },
+    env:{ PATH:process.env.PATH, HOME:process.env.HOME, WATERFLOW_WORKSPACE:'demo', WATERFLOW_JWT_SECRET:secret,
+      WATERFLOW_DASHBOARD_HASH:hash,WATERFLOW_STORAGE:'local',WATERFLOW_DIR:dir },
     detached:true,
   })
   let log=''
@@ -37,6 +51,20 @@ test('built HTTP channel authenticates session routes and isolates reviewers wit
   }
   const create=(headers:Record<string,string>)=>fetch(base+'/session',{method:'POST',headers,body:'{}'})
   assert.equal((await create({})).status,401)
+  const panel=new URL('/dashboard',base).href
+  const page=await fetch(panel)
+  assert.match(await page.text(),/Hasło do panelu/)
+  assert.equal((await fetch(panel+'/version')).status,401)
+  const login=(password:string)=>fetch(panel+'/login',{method:'POST',body:new URLSearchParams({password}),redirect:'manual'})
+  assert.equal((await login('wrong')).status,401)
+  const signedIn=await login(password)
+  assert.equal(signedIn.status,303)
+  const cookie=signedIn.headers.get('set-cookie')!.split(';')[0]
+  const dashboard=await fetch(panel,{headers:{cookie}})
+  assert.match(dashboard.headers.get('cache-control')!,/no-store/)
+  assert.match(await dashboard.text(),/Dashboard fixture/)
+  assert.equal((await (await fetch(panel+'/version',{headers:{cookie}})).json()).created,created)
+  assert.equal((await create({authorization:'Bearer '+cookie.split('=')[1]})).status,401)
   assert.equal((await create(await headers('alice','other'))).status,401)
   const alice=await headers('alice')
   const session=await create(alice)

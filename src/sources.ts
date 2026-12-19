@@ -3,6 +3,9 @@ import { parse } from 'csv-parse/sync'
 import { z } from 'zod'
 import { inputSchema, type Contact, type Input } from './pipeline.ts'
 import { scrapeDecisions, scrapeSigned } from './decisions.ts'
+import { scrapePodcasts } from './podcasts.ts'
+import { scrapeJobBoards } from './job-boards.ts'
+import { enrichContacts } from './lead-contacts.ts'
 import { scrapeCalls } from './calls.ts'
 import { parseJob, parseTranscript, scrapeIntent } from './intent.ts'
 
@@ -22,7 +25,7 @@ export function directory():Contact[]{
   return rows.map(r=>({org:r.organization,nip:r.role.match(/NIP (\d{10})/)?.[1],contact:r.contact,role:r.role,email:r.work_email,
     phone:r.phone_digits_with_country_code,url:r.directory_url}))
 }
-export async function collect(input:Input){
+export async function collect(input:Input,archiveAudio=false){
   const adapters={decisions:scrapeDecisions,signed:scrapeSigned,calls:scrapeCalls,intent:scrapeIntent}
   const failed:string[]=[],counts:Record<string,number>={}
   function failure(source:string,error:unknown){
@@ -30,6 +33,18 @@ export async function collect(input:Input){
     console.error(source+': '+String(error).slice(0,600))
   }
   const data:Input={clients:input.clients,signals:[...input.signals],calls:[...input.calls]}
+  // Market context and contact directories should not block an official decision scan.
+  const warnings:string[]=[]
+  const warn=(key:string)=>{if(!warnings.includes(key))warnings.push(key)}
+  async function optional(name:string,read:typeof scrapeJobBoards){
+    try{
+      const signals=inputSchema.parse({signals:await read(feed=>warn(name+'.'+feed))}).signals
+      counts[name]=signals.length
+      return signals
+    }catch{warn(name);return []}
+  }
+  const jobs=optional('jobs',scrapeJobBoards)
+  const podcasts=optional('podcasts',fail=>scrapePodcasts(fail,archiveAudio))
   for(const [name,fetchRows] of Object.entries(adapters)){
     try{
       const rows=await fetchRows((subfeed,error)=>failure(name+'.'+subfeed,error))
@@ -41,5 +56,9 @@ export async function collect(input:Input){
       failure(name,error)
     }
   }
-  return {data,failed,counts}
+  data.signals.push(...await jobs,...await podcasts)
+  const contacts=await enrichContacts([...data.signals,...data.clients],feed=>warn('contacts.'+feed))
+    .catch(()=>{warn('contacts');return []})
+  counts.contacts=contacts.length
+  return {data,failed,counts,contacts,warnings}
 }

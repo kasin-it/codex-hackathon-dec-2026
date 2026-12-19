@@ -20,11 +20,37 @@ export async function deliver(dir:string, row:Lead, revision:string, send:(email
   mkdirSync(join(dir,'delivery'),{recursive:true,mode:0o700})
   if(existsSync(file))throw Error('Already attempted. Check the delivery record.')
   const record={key:row.key,revision,at:new Date().toISOString()}
-  // Reserve before SMTP. An ambiguous timeout needs reconciliation, never an automatic retry.
+  // Reserve before contacting the provider. Reconcile ambiguous timeouts manually.
   writeFileSync(file,JSON.stringify({...record,status:'reserved'}),{flag:'wx',mode:0o600})
   const messageId=await send(row.client.email,row.draft)
   writeFileSync(file,JSON.stringify({...record,status:'accepted',messageId}))
   return messageId
+}
+export function resend(revision:string,env:NodeJS.ProcessEnv=process.env,request=fetch){
+  const parsed=z.object({
+    RESEND_API_KEY:z.string().trim().min(1), RESEND_FROM:z.email(), RESEND_REPLY_TO:z.email().optional()
+  }).safeParse(env)
+  if(!parsed.success)throw Error('Check RESEND_API_KEY, RESEND_FROM and optional RESEND_REPLY_TO')
+  const {RESEND_API_KEY,RESEND_FROM,RESEND_REPLY_TO}=parsed.data
+  return async(to:string,draft:NonNullable<Lead['draft']>)=>{
+    const response=await request('https://api.resend.com/emails',{
+      method:'POST',redirect:'error',signal:AbortSignal.timeout(20000),
+      headers:{Authorization:'Bearer '+RESEND_API_KEY,'Content-Type':'application/json',
+        'Idempotency-Key':'waterflow/'+revision},
+      body:JSON.stringify({from:RESEND_FROM,to:[to],reply_to:RESEND_REPLY_TO,subject:draft.subject,text:draft.text})
+    }).catch(()=>{throw Error('Resend request failed. Check delivery history before retrying.')})
+    if(!response.ok)throw Error('Resend HTTP '+response.status+'. Check delivery history before retrying.')
+    const result=z.object({id:z.string().min(1)}).safeParse(await response.json().catch(()=>null))
+    if(!result.success)throw Error('Missing Resend message ID. Check delivery history before retrying.')
+    return result.data.id
+  }
+}
+export function mailTransport(revision:string){
+  const provider=process.env.WATERFLOW_MAIL_PROVIDER ??
+    (process.env.RESEND_API_KEY!==undefined||process.env.RESEND_FROM!==undefined?'resend':'smtp')
+  if(provider==='resend')return resend(revision)
+  if(provider==='smtp')return smtp()
+  throw Error('Expected WATERFLOW_MAIL_PROVIDER=resend or smtp')
 }
 export function smtp(){
   const env=z.object({SMTP_HOST:z.string().min(1), SMTP_USER:z.string().min(1), SMTP_PASS:z.string().min(1),

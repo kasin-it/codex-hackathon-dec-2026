@@ -2,10 +2,11 @@ import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, existsSync, renameSync, writeFileSync, rmSync } from 'node:fs'
 import { join,resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { buildQueue, digest, inputSchema, warsawDay, type Input, type Lead } from './pipeline.ts'
+import { buildQueue, digest, inputSchema, warsawDay, type Input, type Lead, type Contact } from './pipeline.ts'
 import { collect, directory, loadInput } from './sources.ts'
-import { deliver, receipt, smtp } from './delivery.ts'
+import { deliver, receipt, mailTransport } from './delivery.ts'
 import { findEmail } from './enrich.ts'
+import { writeDashboard } from './dashboard/index.ts'
 
 const [command,arg,flag,approval]=process.argv.slice(2)
 const root=resolve(process.env.WATERFLOW_DIR||'.waterflow')
@@ -16,7 +17,7 @@ const config=resolve(process.env.WATERFLOW_INPUT||join(root,'input.json'))
 const json=(data:unknown)=>console.log(JSON.stringify(data,null,2))
 type Batch={
   mode:'demo'|'live'|'offline',day:string,created:string,configHash:string,data:Input,rows:Lead[],
-  failed:string[],counts:Record<string,number>,scanId?:string,changedKeys?:string[],seenAlerts?:Record<string,string>
+  warnings?:string[],contacts?:Contact[],failed:string[],counts:Record<string,number>,scanId?:string,changedKeys?:string[],seenAlerts?:Record<string,string>
 }
 function current():Batch{
   if(!existsSync(file))throw Error('Run scan or import first')
@@ -30,6 +31,11 @@ function replaceFile(path:string,content:string){
   const temp=path+'.'+process.pid
   writeFileSync(temp,content,{mode:0o600})
   renameSync(temp,path)
+}
+function refreshDashboard(batch:Batch,outdated=false){
+  if(batch.mode==='demo'||!existsSync(join(root,'dashboard.html')))return
+  try{writeDashboard(root,batch,outdated)}
+  catch{console.error('Dashboard refresh failed. Run dashboard again to see the latest state.')}
 }
 function isLatest(scanId?:string){
   return !!scanId&&existsSync(latestScan)&&readFileSync(latestScan,'utf8')===scanId
@@ -60,17 +66,19 @@ async function scan(mode:Batch['mode']){
   if(scanId)replaceFile(latestScan,scanId)
   const input=mode==='demo'?loadInput('fixtures/demo.json'):settings()
   const day=mode==='demo'?'2026-12-19':warsawDay()
-  const {data,failed,counts}=mode==='live'?await collect(input):{data:input,failed:[],counts:{}}
-  const rows=buildQueue(data,directory(),day)
+  const {data,failed,counts,contacts,warnings}=mode==='live'?await collect(input,process.env.WATERFLOW_ARCHIVE_AUDIO!=='0'):{data:input,failed:[],counts:{},contacts:directory(),warnings:[]}
+  const rows=buildQueue(data,contacts,day)
   const target=mode==='demo'?join(root,'demo.json'):file
   const previous=existsSync(target)?JSON.parse(readFileSync(target,'utf8')) as Batch:undefined
   const delta=changes(mode,rows,previous)
-  const batch:Batch={mode,day,created:new Date().toISOString(),configHash:digest(input),data,rows,failed,counts,scanId,...delta}
+  const batch:Batch={mode,day,created:new Date().toISOString(),configHash:digest(input),data,rows,contacts,warnings,failed,counts,scanId,...delta}
   const dest=failed.length?partial:target
   if(scanId&&!isLatest(scanId))throw Error('Superseded by another live scan')
   replaceFile(dest,JSON.stringify(batch,null,2))
   if(scanId&&!failed.length)rmSync(partial,{force:true})
-  json({mode,day,counts,failed,lanes:totals(rows,'lane'),statuses:totals(rows,'status'),changes:delta.changedKeys.length,snapshot:dest,
+  if(!failed.length)refreshDashboard(batch)
+  else if(existsSync(file))refreshDashboard({...current(),failed},true)
+  json({mode,day,counts,failed,warnings,lanes:totals(rows,'lane'),statuses:totals(rows,'status'),changes:delta.changedKeys.length,snapshot:dest,
     ...(mode==='demo'?{examples:rows.map(r=>({org:r.org,lane:r.lane,action:r.action,subject:r.draft?.subject}))}:{})})
   if(failed.length&&command!=='watch')process.exitCode=1
 }
@@ -79,6 +87,16 @@ async function main(){
     case 'demo':return scan('demo')
     case 'scan':return scan('live')
     case 'import':return scan('offline')
+    case 'dashboard':{
+      if(arg && arg!=='--demo')throw Error('Use dashboard or dashboard --demo')
+      const demo=arg==='--demo'
+      const batch=demo?JSON.parse(readFileSync(join(root,'demo.json'),'utf8')) as Batch:current()
+      const interrupted=batch.mode==='live' && !isLatest(batch.scanId)
+      const failed=interrupted && existsSync(partial)
+        ? (JSON.parse(readFileSync(partial,'utf8')) as Batch).failed : batch.failed
+      const outdated=interrupted || (!demo && batch.configHash!==digest(settings()))
+      return json({dashboard:resolve(writeDashboard(root,{...batch,failed},outdated)),rows:batch.rows.length})
+    }
     case 'watch':
       for(;;){
         try{await scan('live')}catch(e){console.error(String(e))}
@@ -111,14 +129,15 @@ async function main(){
       if(batch.mode!=='live'||batch.day!==warsawDay()||batch.failed.length||!isLatest(batch.scanId)||
         existsSync(partial)||digest(input)!==batch.configHash)
         throw Error('Run a complete live scan with the current client settings today')
-      const row=buildQueue({...batch.data,clients:input.clients},directory(),batch.day).find(r=>r.key===arg)
+      const row=buildQueue({...batch.data,clients:input.clients},batch.contacts??directory(),batch.day).find(r=>r.key===arg)
       const saved=batch.rows.find(r=>r.key===arg)
       if(!row||!saved||flag!=='--approve'||row.revision!==approval||row.status!=='review'||digest(saved)!==digest(row))
         throw Error('Review the exact draft, source, permission, deadline and eligibility first')
-      return json({accepted:await deliver(root,row,approval,smtp())})
+      try{return json({accepted:await deliver(root,row,approval,mailTransport(approval))})}
+      finally{refreshDashboard(batch)}
     }
     default:
-      console.log('npm run gtm -- demo | scan | import | watch | list [--changes] [lane or name] | show KEY | enrich CLIENT_ID --confirm-lookup | send KEY --approve REVISION')
+      console.log('npm run gtm -- demo | scan | import | watch | dashboard [--demo] | list [--changes] [lane or name] | show KEY | enrich CLIENT_ID --confirm-lookup | send KEY --approve REVISION')
       if(command)process.exitCode=1
   }
 }

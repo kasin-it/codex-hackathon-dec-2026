@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
-import { deliver, receipt } from '../src/delivery.ts'
+import { deliver, receipt, resend } from '../src/delivery.ts'
 import { findEmail } from '../src/enrich.ts'
 import { buildQueue, inputSchema, profile, type Profile } from '../src/pipeline.ts'
 
@@ -18,6 +18,36 @@ const client = profile.parse({
 const alert = (p: Profile = client, opportunity = call) =>
   buildQueue({ clients: [p], signals: [], calls: [opportunity] }, [], today)[0]
 const unexpected = async () => assert.fail('Unexpected transport call')
+const resendEnv={RESEND_API_KEY:'fake',RESEND_FROM:'sender@example.org',RESEND_REPLY_TO:'replies@example.org'}
+test('Resend receives only the explicitly reviewed plaintext email once',async t=>{
+  const dir=directory(t),row=alert()
+  let requests=0
+  const send=resend(row.revision,resendEnv,async(url,init)=>{
+    requests++
+    assert.equal(url,'https://api.resend.com/emails')
+    assert.equal(init?.method,'POST')
+    assert.equal(init?.redirect,'error')
+    const headers=new Headers(init?.headers)
+    assert.equal(headers.get('Authorization'),'Bearer fake')
+    assert.equal(headers.get('Idempotency-Key'),'waterflow/'+row.revision)
+    assert.deepEqual(JSON.parse(String(init?.body)),{
+      from:resendEnv.RESEND_FROM,to:[client.email],reply_to:resendEnv.RESEND_REPLY_TO,...row.draft
+    })
+    return Response.json({id:'accepted-test'})
+  })
+  await assert.rejects(deliver(dir,row,'wrong',send,today),/changed/)
+  assert.equal(await deliver(dir,row,row.revision,send,today),'accepted-test')
+  await assert.rejects(deliver(dir,row,row.revision,send,today),/Already attempted/)
+  assert.equal(requests,1)
+})
+test('Resend refuses incomplete config and reserves an unconfirmed attempt without leaking the response',async t=>{
+  assert.throws(()=>resend('rev',{RESEND_API_KEY:'fake'}),/RESEND_FROM/)
+  const dir=directory(t),row=alert()
+  const send=resend(row.revision,resendEnv,async()=>Response.json({error:'sensitive data'},{status:403}))
+  await assert.rejects(deliver(dir,row,row.revision,send,today),{message:'Resend HTTP 403. Check delivery history before retrying.'})
+  assert.equal(JSON.parse(readFileSync(receipt(dir,row),'utf8')).status,'reserved')
+  await assert.rejects(deliver(dir,row,row.revision,send,today),/Already attempted/)
+})
 function directory(t: TestContext) {
   const path = mkdtempSync(join(tmpdir(), 'waterflow-outbound-'))
   t.after(() => rmSync(path, { recursive: true, force: true }))

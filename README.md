@@ -45,6 +45,19 @@ Use `npm run gtm -- show KEY` with a returned key. Check the original evidence, 
 
 **Local files.** Use `WATERFLOW_DIR` to change the default private directory `.waterflow/`. Check warnings and the scan's `failed` list. A failed collector writes `partial.json` and leaves `current.json` unchanged. An interrupted or failed live scan blocks sends until another full scan succeeds. Verify the snapshot date and missing sources before relying on a result. Local files contain contact and evidence data. Keep them out of source control.
 
+## Local dashboard and pilot
+
+After a live scan, run `npm run gtm -- dashboard` and open the printed HTML path in a browser. The [source inventory](docs/Waterflow-zrodla.md) explains what each feed covers. Run `node src/source-report.ts` to see current counts. The dashboard stays inside the private workspace. It includes evidence and organization names but omits contact profiles and draft text. Subsequent scans and imports update the file. Reload the page after each update. A failed scan keeps the previous queue with a warning.
+
+For an offline demonstration run `npm run gtm -- demo` followed by `npm run gtm -- dashboard --demo`. The demo has its own output file.
+
+Use the [Civitas pilot](fixtures/civitas.json) in a separate workspace to test university alerts. In the agent, set `WATERFLOW_CLIENTS_JSON` to the file’s clients array. The topics and region are working assumptions. Pilot profiles always block delivery even when other contact fields are filled.
+
+```sh
+WATERFLOW_DIR=.waterflow/pilot WATERFLOW_INPUT=fixtures/civitas.json npm run gtm -- scan
+WATERFLOW_DIR=.waterflow/pilot WATERFLOW_INPUT=fixtures/civitas.json npm run gtm -- dashboard
+```
+
 ## Bring your own client list
 
 Set `WATERFLOW_INPUT` to a private JSON file or use `.waterflow/input.json`. Start with [the client example](fixtures/client.example.json). Use a stable ID for each client and a ten-digit NIP string when available. `alerts: true` requests matching. Email permission has its own fields. No saved clients means no client alerts.
@@ -79,7 +92,7 @@ Import uses today's date. A live scan combines the configured input with the pub
 3. Record `permission` as `unknown`, `granted` or `opted-out`. For granted email permission, record the supporting `consentRef` and the exact authorized `purposes`, chosen from `award`, `retry`, `intent` and `alert`. Record opt-outs immediately. Run a fresh scan after any change.
 4. Only a reviewer with explicit authorization to send should use `npm run gtm -- send KEY --approve REVISION`. **This delivers a real email.** Review the recipient, source, eligibility and exact message from `show`. The CLI requires a same-day live scan, unchanged settings, matching revision and `review` status. Eve has no send tool. The CLI and Eve maintain separate snapshots. To deliver a message discussed in chat, run a live CLI scan with the same client data and review the CLI revision.
 
-Keep the delivery directory stable. A `reserved` receipt after an SMTP error requires checking the provider’s logs before any retry. An `accepted` receipt confirms SMTP handoff only.
+Keep the delivery directory stable. A `reserved` receipt after a provider error requires checking the provider’s logs before any retry. An `accepted` receipt confirms provider handoff only. The Resend transport also sends the approved revision as an [idempotency key](https://resend.com/docs/dashboard/emails/idempotency-keys). Use a monitored address for replies.
 
 ## Accounts and environment
 
@@ -92,7 +105,8 @@ Use [the environment checklist](.env.example) to configure only the needed varia
 | Eve service | `WATERFLOW_DEMO=1` selects fixture data for the agent service only. The CLI uses its own `demo` command. Live mode takes an optional `WATERFLOW_CLIENTS_JSON` array. The chat model still needs Gateway credentials. Enable `WATERFLOW_SCHEDULE_ENABLED=1` only after configuring cloud storage. |
 | [Neon and private Vercel Blob](src/storage/README.md) | Apply the storage migration. Set `WATERFLOW_STORAGE=cloud`, `WATERFLOW_WORKSPACE`, `DATABASE_URL` and `BLOB_READ_WRITE_TOKEN`. Use `WATERFLOW_STORAGE=local` only outside Vercel. |
 | Optional BetterContact | `BETTERCONTACT_API_KEY` for explicitly requested lookups. Zynt and Loopster imports use locally mapped CSV files. |
-| Optional CLI delivery | `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_PORT` (465 by default or 587). Keep these out of the chat agent. |
+| CLI delivery with [Resend](https://resend.com/docs/api-reference/emails/send-email) | Set `WATERFLOW_MAIL_PROVIDER=resend`, `RESEND_API_KEY` and `RESEND_FROM` (email address on a verified domain). Optional `RESEND_REPLY_TO`. Keep credentials out of the chat agent. |
+| Alternative SMTP delivery | `WATERFLOW_MAIL_PROVIDER=smtp`, `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_PORT` (465 by default or 587). |
 
 ## Checks and references
 

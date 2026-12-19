@@ -12,9 +12,9 @@ const preload='data:text/javascript,'+encodeURIComponent(`
   globalThis.fetch=async()=>{throw Error('Network disabled for CLI tests')}
   registerHooks({
     resolve(name, context, next){
-      if(!['./decisions.ts','./calls.ts','./intent.ts'].includes(name))return next(name,context)
+      if(!['./decisions.ts','./calls.ts','./intent.ts','./job-boards.ts','./lead-contacts.ts','./podcasts.ts'].includes(name))return next(name,context)
       const impl="export async function scrapeDecisions(){return []} "+
-        "export const scrapeSigned=scrapeDecisions, scrapeIntent=scrapeDecisions, parseJob=()=>[], parseTranscript=()=>[]; "+
+        "export const scrapePodcasts=scrapeDecisions, scrapeJobBoards=scrapeDecisions, enrichContacts=scrapeDecisions, scrapeSigned=scrapeDecisions, scrapeIntent=scrapeDecisions, parseJob=()=>[], parseTranscript=()=>[]; "+
         "export async function scrapeCalls(){if(process.env.FAIL_CALLS)throw Error('simulated outage');return []}"
       return {url:'data:text/javascript,'+encodeURIComponent(impl),shortCircuit:true}
     }

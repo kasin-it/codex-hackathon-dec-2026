@@ -66,3 +66,12 @@ export async function saveBatch(batch:unknown):Promise<void>{
 export async function loadBatch():Promise<unknown|null>{
   return (await store()).load()
 }
+
+// A visible dashboard checks the pointer without repeatedly downloading the private file.
+export async function latestVersion(){
+  if(process.env.WATERFLOW_STORAGE!=='cloud')return (await loadBatch() as {created:string}|null)?.created??null
+  const {neon}=await import('@neondatabase/serverless')
+  const sql=neon(required('DATABASE_URL'))
+  const [row]=await sql`SELECT scan_started_at FROM public.waterflow_latest_snapshot WHERE workspace=${required('WATERFLOW_WORKSPACE')}`
+  return row?new Date(row.scan_started_at).toISOString():null
+}
