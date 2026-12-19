@@ -3,6 +3,7 @@ import { waitUntil } from '@vercel/functions'
 import { z } from 'zod'
 import { cloudConnection } from '../activity.ts'
 import { searchCompanyMedia } from '../company-media.ts'
+import { organizationNews } from '../org-research.ts'
 import { organizationProfile, organizationRows } from '../dashboard/organizations.ts'
 import type { Queue } from '../dashboard/render.ts'
 import { digest, warsawDay } from '../pipeline.ts'
@@ -36,20 +37,23 @@ export async function researchCompany(args:z.infer<typeof companyQuery>,search=s
     if(!match.orgKey||!match.researchAllowed)return {status:'hold',reasons:match.reasons,nextStep:match.nextStep,media:empty()}
     name=match.orgKey
   }
-  const profile=batch?organizationProfile(organizationRows(batch.rows,batch.data.clients),name):undefined
+  const entries=batch?organizationRows(batch.rows,batch.data.clients):[]
+  const profile=batch?organizationProfile(entries,name):undefined
   if(!profile?.organization){
     if(!publicName||domain||profile?.totalOrganizations||!/^[\p{L}][\p{L}\d &()'„”"’–.-]{2,119}$/u.test(name))
       return {status:'unresolved',choices:profile?.organizations??[],media:empty()}
     return {status:'unmatched',caution,media:demo?empty():await search({organization:name,person})}
   }
   const account=profile.organization
-  if(account.suppressed||account.ambiguous||profile.profiles?.some(p=>p.pilot)||
-    profile.records?.some(r=>r.reasons.includes('conflicting decision or identity')))
+  if(account.suppressed||account.ambiguous||entries.some(e=>e.orgKey===account.orgKey&&
+    (e.client?.pilot||e.row.reasons.includes('conflicting decision or identity'))))
     return {status:'hold',organization:account,media:empty()}
   domain??=profile.publicContactCandidates?.find(c=>c.email)?.email.split('@')[1]
-  const media=demo?empty():await search({organization:account.org,person,domain})
+  const [media,news]=demo?[empty(),undefined]:await Promise.all([
+    search({organization:account.org,person,domain}),organizationNews(account.org)
+  ])
   return {status:'research',mode:batch!.mode,created:batch!.created,stale:!demo&&batch!.day!==warsawDay(),
-    ...profile,media,caution,sendAllowed:false}
+    ...profile,media,news,caution,sendAllowed:false}
 }
 
 function project(analysis:InboundAnalysis,reviewer:boolean){

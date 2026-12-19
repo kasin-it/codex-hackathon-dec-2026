@@ -44,7 +44,7 @@ async function main(){
     inputSchema:z.strictObject({query:z.string().trim().min(1).max(240),page}),annotations
   },args=>read(()=>getOrganization(demo,args)))
   server.registerTool('research_company',{
-    description:'Sprawdź profil i wyszukaj publiczne podcasty oraz wideo po nazwie organizacji. publicName=true tylko dla potwierdzonej publicznej nazwy spoza skanu. Wzmianka nie potwierdza afiliacji ani grantu.',
+    description:'Sprawdź profil, podcasty i wideo. Dla obsługiwanych organizacji ze skanu news zawiera oficjalne aktualności do 90 dni wstecz. publicName=true tylko dla potwierdzonej publicznej nazwy spoza skanu. Wzmianka nie potwierdza afiliacji ani grantu.',
     inputSchema:companyQuery,annotations:mediaAnnotations
   },args=>read(()=>researchCompany(args)))
   server.registerTool('analyze_inquiry',{

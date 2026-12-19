@@ -86,6 +86,19 @@ async function news(site:Site,day:string,signal:AbortSignal){
   return [...items.values()]
 }
 
+// The public lookup tool already queries podcast and video feeds separately.
+// Fetch only the configured index, without repeating those searches.
+export async function organizationNews(organization:string,day=warsawDay()){
+  const site=siteFor(organization)
+  if(!site)return {available:false,items:[],warnings:[]}
+  try{
+    const items=await news(site,day,AbortSignal.timeout(8000))
+    return {available:true,items:items.sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5),warnings:[]}
+  }catch{
+    return {available:true,items:[],warnings:['Aktualności · '+new URL(site.url).hostname]}
+  }
+}
+
 // Automated research uses public canonical names only. Five requests maximum:
 // one official index, Apple Podcasts, Radio Naukowe search and up to two episodes.
 // No arbitrary article URLs, private queries, raw transcripts or grant decisions.

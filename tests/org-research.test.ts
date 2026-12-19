@@ -1,6 +1,6 @@
 import test,{type TestContext} from 'node:test'
 import assert from 'node:assert/strict'
-import {researchOrganization,supportsResearch} from '../src/org-research.ts'
+import {organizationNews,researchOrganization,supportsResearch} from '../src/org-research.ts'
 
 const day='2026-12-19'
 const input={organization:'Uniwersytet Civitas',day}
@@ -20,6 +20,16 @@ function mock(t:TestContext,resolve:(url:URL)=>Response|undefined){
   })
   return calls
 }
+
+test('agent news lookup distinguishes unsupported sites and failed feeds without repeating media searches',async t=>{
+  const calls=mock(t,u=>u.hostname==='civitas.edu.pl'?new Response(tile('/grant')):new Response(null,{status:503}))
+  assert.equal((await organizationNews('Nieznana organizacja',day)).available,false)
+  assert.equal(calls.length,0)
+  const result=await organizationNews(input.organization,day)
+  assert.equal(result.items[0]?.url,'https://civitas.edu.pl/grant')
+  assert.equal((await organizationNews('Politechnika Gdańska',day)).warnings.length,1)
+  assert.deepEqual(calls.map(c=>c.hostname),['civitas.edu.pl','pg.edu.pl'])
+})
 
 test('research requires an exact public organization and rejects domain conflicts before any network request',async t=>{
   const calls=mock(t,()=>undefined)

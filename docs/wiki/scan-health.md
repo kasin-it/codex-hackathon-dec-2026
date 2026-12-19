@@ -18,3 +18,9 @@ The last scan ran from 15:23:40 to 15:24:07 CET. Neon and the integrity-checked 
 | BetterContact | 2 candidate addresses from 3 eligible records | None pending. 2 of 5 pilot lookups remain. Addresses require verification. |
 
 Evidence came from `vercel schedules list`, `vercel schedules executions list eve.watchlist --since 7d`, Neon activity and pilot reservations, private snapshot metadata, [feed counters](../../src/dashboard/vendors.ts) and the authenticated dashboard configuration. The dashboard indicated no static Gateway credential. This check did not exercise runtime OIDC, model inference, mail or any paid provider.
+
+## Production pilot after deployment
+
+The fifth manual invocation started at 16:38:43 CET on 19 December and succeeded. The protected dashboard and MCP returned the same preview for a signed project. Of 1,078 organizations, 206 had at least one matched contact. The 214 directory records included nine named people and four published individual email addresses. The two BetterContact candidates remain unverified. The Vercel log recorded HTTP 503 for the University of Białystok directory despite a successful local read.
+
+Five Luna requests produced five internal draft previews. Four organizations had matching public research sources. The briefs linked to 15 news articles and one Zynt signal. No new pilot units were consumed for Loopster, BetterContact or audio. The run did not send mail. The first unattended execution remains unverified.
