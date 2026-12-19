@@ -1,12 +1,12 @@
-import { createHash, randomUUID } from 'node:crypto'
+import { createHash } from 'node:crypto'
 import { load } from 'cheerio'
+import { z } from 'zod'
 import type { Signal } from './types.ts'
 import type { PodcastOptions, Recording } from './podcast-cloud.ts'
 
 const radio='https://radionaukowe.pl/?s=grant'
 const pcss='https://www.pcss.pl/podcast/'
 const tidy=(t:string)=>t.replace(/\s+/gu,' ').trim()
-const day=(t:string)=>/^\d{4}-\d{2}-\d{2}$/.test(t)&&Number.isFinite(Date.parse(t))&&new Date(t).toISOString().startsWith(t)
 const episode=/^https:\/\/radionaukowe\.pl\/podcast\/[a-z0-9-]+\/$/
 const radioAudio=/^https:\/\/posluchaj\.radionaukowe\.pl\/odcinki\/[\w-]+\.mp3$/
 const pcssAudio=/^https:\/\/www\.pcss\.pl\/files\/\d{4}\/\d{2}\/(?:pcss|psnc)-podcast-[\d-]+\.mp3$/
@@ -41,12 +41,13 @@ export function radioEpisode(html:string,url:string):Episode|undefined{
   if(guests.size!==1)return
   const guest=[...guests][0].replace(/^(?:(?:prof\.|dr|hab\.|mgr|inż\.) )+/i,'')
   if(!/^\p{Lu}[\p{L}-]+(?: \p{Lu}[\p{L}-]+)+$/u.test(guest))return
-  const matches=affiliations.filter(([pattern])=>pattern.test(tidy($('.podcast-guest__description').first().text())))
+  const bio=tidy($('.podcast-guest__description').first().text())
+  const matches=affiliations.filter(([pattern])=>pattern.test(bio))
   if(matches.length!==1)return
   const title=tidy($('h1').first().text())
   const at=$('time.podcast-player__date').first().attr('datetime')??''
   const audio=$('source[src]').map((_,e)=>$(e).attr('src')).get().find(a=>radioAudio.test(a))
-  if(!audio||!title||!day(at))return
+  if(!audio||!title||!z.regexes.date.test(at))return
   const paragraphs=$('.podcast-body p').filter((_,e)=>/^transkrypcja$/i.test(tidy($(e).text()))).first().nextAll('p')
   paragraphs.find('br').replaceWith('\n')
   const turns=paragraphs.map((_,e)=>$(e).text()).get().join('\n').split('\n').map(tidy).filter(Boolean)
@@ -54,7 +55,7 @@ export function radioEpisode(html:string,url:string):Episode|undefined{
   let identified=false
   for(const [i,turn] of turns.entries()){
     if(turn.startsWith(guest+':'))identified=true
-    if(!identified||(!turn.startsWith(guest+':')&&!turn.startsWith(initials+':')))continue
+    else if(!identified||!turn.startsWith(initials+':'))continue
     const text=turn.slice(turn.indexOf(':')+1).trim()
     if(!/\b(?:Sonata|Opus|Preludium|ERC|NCN|NCBR|FENG|FERS)\b|Narodow\S+ Centrum Nauki/iu.test(text))continue
     const hit=text.search(/\bgrant(?:u|y|ami|ach|em|owi|ów)?\b|\bdofinansowan|\bNCN\b|\bFENG\b/iu)
@@ -79,7 +80,7 @@ export function pcssEpisodes(html:string):Episode[]{
     const date=at[3]+'-'+at[2]+'-'+at[1]
     const body=description.join(' ')
     const funding=body.search(/\bFENG\b|współfinansowan\S* ze środków UE|dofinansowan\S* z funduszy/iu)
-    if(funding<0||!day(date)||!/(?:\(PCSS\)|Poznańsk\S+ Centrum Superkomputerowo-Sieciow)/iu.test(body))return
+    if(funding<0||!z.regexes.date.test(date)||!/(?:\(PCSS\)|Poznańsk\S+ Centrum Superkomputerowo-Sieciow)/iu.test(body))return
     const evidence='PCSS Talks · opis odcinka · …'+excerpt(body,funding)+'… · Potwierdź rolę PCSS w projekcie. Audio: '+audio
     items.set(audio,{audio,signal:{id:id(audio),title:'PCSS Talks · '+title,at:date,url:pcss,kind:'context',
       org:'Poznańskie Centrum Superkomputerowo-Sieciowe',evidence,topics:['rd']}})
@@ -116,7 +117,16 @@ async function download(url:string,limit:number,audio=false,preview?:Episode){
   return bytes
 }
 
-async function discover(onFailure?:Failure){
+async function readEpisodes<T>(items:T[],limit:number,read:(item:T)=>Promise<Episode[]>){
+  const episodes:Episode[]=[]
+  for(let i=0;i<items.length;i+=limit){
+    const batch=await Promise.all(items.slice(i,i+limit).map(read))
+    episodes.push(...batch.flat())
+  }
+  return episodes
+}
+
+export async function checkedEpisodes(onFailure?:Failure){
   const page=async(url:string)=>(await download(url,1_000_000)).toString()
   const capture=async(name:string,read:()=>Promise<Episode[]>)=>{
     try{return await read()}catch(error){
@@ -129,16 +139,10 @@ async function discover(onFailure?:Failure){
     capture('radio',async()=>{
       const links=radioLinks(await page(radio))
       if(!links.length)throw Error('No Radio Naukowe episodes found')
-      const items:Episode[]=[]
-      // Two concurrent episode reads at most.
-      for(let i=0;i<links.length;i+=2){
-        const pairs=await Promise.all(links.slice(i,i+2).map(url=>capture('radio',async()=>{
-          const item=radioEpisode(await page(url),url)
-          return item?[item]:[]
-        })))
-        items.push(...pairs.flat())
-      }
-      return items
+      return readEpisodes(links,2,url=>capture('radio',async()=>{
+        const item=radioEpisode(await page(url),url)
+        return item?[item]:[]
+      }))
     }),
     capture('pcss',async()=>{
       const html=await page(pcss)
@@ -146,26 +150,10 @@ async function discover(onFailure?:Failure){
       return pcssEpisodes(html)
     })
   ])
-  return [...research,...talks]
-}
-
-export async function checkedEpisodes(onFailure?:Failure){
-  const items=await discover(onFailure)
-  const valid:Episode[]=[]
-  for(let i=0;i<items.length;i+=3){
-    const checks=await Promise.all(items.slice(i,i+3).map(async item=>{
-      try{
-        await download(item.audio,4096,true,item)
-        return [item]
-      }catch(error){
-        if(!onFailure)throw error
-        onFailure(radioAudio.test(item.audio)?'radio':'pcss',error)
-        return []
-      }
-    }))
-    valid.push(...checks.flat())
-  }
-  return valid
+  return readEpisodes([...research,...talks],3,item=>capture(radioAudio.test(item.audio)?'radio':'pcss',async()=>{
+    await download(item.audio,4096,true,item)
+    return [item]
+  }))
 }
 
 export async function scrapePodcasts(onFailure?:Failure,archive=false,options:PodcastOptions={}):Promise<Signal[]>{
@@ -191,26 +179,20 @@ export async function scrapePodcasts(onFailure?:Failure,archive=false,options:Po
 // Full downloads and publisher transcripts are only archived locally.
 async function archiveEpisodes(items:Episode[],onFailure?:Failure){
   const {join}=await import('node:path')
-  const {mkdirSync,writeFileSync,renameSync,rmSync,existsSync}=await import('node:fs')
+  const {mkdirSync,existsSync}=await import('node:fs')
+  const {writeAtomic}=await import('./atomic-file.ts')
   const dir=join(process.env.WATERFLOW_DIR||'.waterflow','podcasts')
-  const save=(path:string,data:string|Buffer)=>{
-    const tmp=path+'.'+randomUUID()
-    try{writeFileSync(tmp,data,{flag:'wx',mode:0o600});renameSync(tmp,path)}
-    finally{rmSync(tmp,{force:true})}
-  }
   mkdirSync(dir,{recursive:true,mode:0o700})
   const fetched=new Set<string>()
   for(const {audio,signal,transcript} of items){
     try{
       const path=join(dir,signal.id.slice('podcast:'.length))
-      if(transcript)save(path+'.txt',transcript)
-      save(path+'.json',JSON.stringify({signal,audio},null,2))
+      if(transcript)writeAtomic(path+'.txt',transcript)
+      writeAtomic(path+'.json',JSON.stringify({signal,audio},null,2))
       const source=new URL(audio).hostname
-      if(!existsSync(path+'.mp3')&&!fetched.has(source)){
-        fetched.add(source)
-        const bytes=await download(audio,120_000_000,true)
-        save(path+'.mp3',bytes)
-      }
+      if(existsSync(path+'.mp3')||fetched.has(source))continue
+      fetched.add(source)
+      writeAtomic(path+'.mp3',await download(audio,120_000_000,true))
     }catch(error){
       if(onFailure)onFailure('archive',error)
       else console.warn('Podcast archive failed:',String(error))

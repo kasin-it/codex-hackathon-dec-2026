@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto'
 import { load } from 'cheerio'
 import Excel from 'exceljs'
+import { z } from 'zod'
+import { warsawDay } from './pipeline.ts'
 import type { Call } from './types.ts'
 
 const portal = new URL('https://funduszeeuropejskie.gov.pl/aktualne-nabory/')
@@ -27,8 +29,7 @@ export function callFiles(html: string): string[] {
 function dateOf(cell: Excel.Cell): string | undefined {
   if (cell.value instanceof Date) return cell.value.toISOString().slice(0, 10)
   const value = cell.text.trim().replace(/^(\d{2})\.(\d{2})\.(\d{4})$/, '$3-$2-$1')
-  if (/^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value))
-    && new Date(value).toISOString().slice(0, 10) === value) return value
+  if (z.regexes.date.test(value)) return value
 }
 
 const topics: Record<string, RegExp> = {
@@ -71,6 +72,7 @@ export async function parseCallWorkbook(bytes: ArrayBuffer, source: string, toda
     const link = col('link do naboru'), mode = col('tryb naboru'), group = col('grupa docelowa')
     const forCompanies = col('czy nabór jest dla przedsiębiorców')
     if (!titleCol || !from || !until || !link || !(forCompanies || (mode && group))) continue
+    const detailsCol = col(forCompanies ? 'uwagi' : 'obszar wsparcia')
     recognized = true
     sheet.eachRow((row, n) => {
       if (n === 1) return
@@ -83,21 +85,23 @@ export async function parseCallWorkbook(bytes: ArrayBuffer, source: string, toda
       if (!target || target.protocol !== 'https:' || target.username || target.password || target.pathname === '/') return
       target.hash = ''
       const title = text(titleCol)
-      const details = text(col(forCompanies ? 'uwagi' : 'obszar wsparcia'))
-      if (!title || /kredyt|pożyczk|niekonkurencyjn|jedynym wnioskodawcą/i.test(title+' '+details)) return
-      const entrepreneurs = /^tak$/i.test(text(forCompanies))
-      const audience = audienceFor(forCompanies ? details : text(group))
+      const details = text(detailsCol), description = title+' '+details
+      if (!title || /kredyt|pożyczk|niekonkurencyjn|jedynym wnioskodawcą/i.test(description)) return
+      const targetGroup = forCompanies ? details : text(group)
+      const companyFlag = text(forCompanies)
+      const entrepreneurs = /^tak$/i.test(companyFlag)
+      const audience = audienceFor(targetGroup)
         .filter(type => !forCompanies || entrepreneurs || type === 'research' || type === 'university')
-      if (forCompanies && entrepreneurs && !audience.length) audience.push('business')
+      if (entrepreneurs && !audience.length) audience.push('business')
       if (!audience.length) return
       const regions = forCompanies ? [sheet.name.trim().toLowerCase().replace(/^warmia i mazury$/, 'warmińsko-mazurskie')]
-        : /Polski Wschodniej/i.test(text(group)) ? ['polska wschodnia'] : undefined
-      const criterion = forCompanies ? 'dla przedsiębiorców '+text(forCompanies)+' '+details : text(group)
+        : /Polski Wschodniej/i.test(targetGroup) ? ['polska wschodnia'] : undefined
+      const criterion = forCompanies ? 'dla przedsiębiorców '+companyFlag+' '+details : targetGroup
       const url = target.href
       const id = 'fe-' + createHash('sha256').update(url).digest('hex').slice(0, 20)
       if (!calls.has(id)) calls.set(id, {
         id, title, url, opens, deadline, audience, regions,
-        topics: Object.keys(topics).filter(key => topics[key].test(title+' '+details)),
+        topics: Object.keys(topics).filter(key => topics[key].test(description)),
         evidence: [source, sheet.name+'!'+n, opens+' – '+deadline, criterion.trim().slice(0, 240)].join(' | '),
       })
     })
@@ -144,7 +148,7 @@ async function scrapeErasmus(today: string): Promise<Call[]> {
 }
 
 export async function scrapeCalls(onFailure?: (name: string, error: unknown) => void): Promise<Call[]> {
-  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Warsaw' }).format(new Date())
+  const today = warsawDay()
   // Share the index request but keep both workbook downloads independent.
   const index = download(portal.href).then(response => response.text()).then(workbooks)
   const feeds = ['national', 'regional'].map(async name => {

@@ -1,7 +1,7 @@
 import { test, type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { tempDir } from './temp-dir.ts'
 import { join } from 'node:path'
 import { annotatePodcasts, localEvidence, cacheKey } from '../src/podcast-cloud.ts'
 import { mp3Part, readPart } from '../src/podcast-audio.ts'
@@ -115,10 +115,10 @@ test('chunking resumes at a frame, preserves notes and only caches one unattribu
 })
 
 test('local VTT seeding checks recording identity and never stores the full captions',async t=>{
-  const dir=mkdtempSync(join(tmpdir(),'podcast-seed-'))
+  const dir=tempDir(t)
   const prev=process.env
   process.env={...prev,WATERFLOW_DIR:dir}
-  t.after(()=>{process.env=prev;rmSync(dir,{recursive:true,force:true})})
+  t.after(()=>{process.env=prev})
   mkdirSync(join(dir,'podcasts'))
   const recording=talk().recording
   const path=join(dir,'podcasts',recording.id.slice(8))

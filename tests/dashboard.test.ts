@@ -1,10 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { readFileSync, statSync } from 'node:fs'
+import { tempDir } from './temp-dir.ts'
 import { buildQueue, inputSchema } from '../src/pipeline.ts'
 import { writeDashboard } from '../src/dashboard/index.ts'
+import { dashboardActivity } from '../src/dashboard/render.ts'
 import { loadInput } from '../src/sources.ts'
 
 const pilot=loadInput('fixtures/civitas.json').clients[0]
@@ -24,8 +24,7 @@ test('Civitas matches Erasmus only and the pilot cannot send even with complete 
 })
 
 test('dashboard keeps evidence inert and excludes contact, consent, client IDs and drafts',t=>{
-  const root=mkdtempSync(join(tmpdir(),'wf-html-'))
-  t.after(()=>rmSync(root,{recursive:true,force:true}))
+  const root=tempDir(t)
   const title='</script><script>window.injected=true</script>$&'
   const data=inputSchema.parse({clients:[{...pilot,id:'private-id',contact:'Secret Person',
     email:'secret@example.org',consentRef:'secret-ref'}],calls:[{...calls[0],title}]})
@@ -40,8 +39,7 @@ test('dashboard keeps evidence inert and excludes contact, consent, client IDs a
   assert.equal(payload.stale,true)
 })
 
-test('dashboard publishes only the visible fields of each scan stage',async()=>{
-  const {dashboardActivity}=await import('../src/dashboard/render.ts')
+test('dashboard publishes only the visible fields of each scan stage',()=>{
   const now=new Date().toISOString()
   const stage={id:'loopster',label:'Loopster',state:'running' as const,count:0,updated:now,credential:'never-public'}
   const activity=dashboardActivity({state:'running',started:now,updated:now,stages:[stage]})

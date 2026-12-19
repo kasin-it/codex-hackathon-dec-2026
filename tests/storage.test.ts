@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { statSync, writeFileSync } from 'node:fs'
+import { tempDir } from './temp-dir.ts'
 import { join } from 'node:path'
 import { saveBatch, loadBatch } from '../src/storage.ts'
 import { cloudSnapshots } from '../src/storage/cloud.ts'
@@ -10,10 +10,10 @@ const created='2026-12-19T13:00:00.000Z'
 const batch={created,signals:[{org:'Łódź'}],calls:[]}
 
 test('explicit local mode handles large batches atomically and scopes reads to a workspace',async t=>{
-  const dir=mkdtempSync(join(tmpdir(),'waterflow-snapshot-'))
+  const dir=tempDir(t)
   const original=process.env
   process.env={WATERFLOW_DIR:dir,WATERFLOW_STORAGE:'local',WATERFLOW_WORKSPACE:'one'}
-  t.after(()=>{process.env=original;rmSync(dir,{recursive:true,force:true})})
+  t.after(()=>{process.env=original})
   const file=join(dir,'snapshots','one.json')
   assert.equal(await loadBatch(),null)
   const large={...batch,body:'a'.repeat(3_200_000)}

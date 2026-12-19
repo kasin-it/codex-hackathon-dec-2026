@@ -50,13 +50,16 @@ export function importSignals(csv:string, provider:string, mapping:unknown={}) {
   const origin=sources.signals.parse(provider)
   const signals=new Map<string,Signal>()
   for(const [i,row] of rows(csv,mapping,signal).entries()){
-    const {org,title,url,date:at,expires,quote}=row
+    const {org,title,url,date:at,expires,quote,speaker,timestamp}=row
     if(expires && expires<at)throw Error('Record '+(i+1)+': expires before publication')
     const source={org,title,url,at,expires,topics:row.topics?.split('|').map(t=>t.trim().toLowerCase()).filter(Boolean)}
-    if(row.type==='transcript'&&(!row.speaker||!row.timestamp||!/^(?:\d{1,2}:)?[0-5]\d:[0-5]\d$/.test(row.timestamp)))
-      throw Error('Record '+(i+1)+': expected speaker and timestamp')
-    const matches=row.type==='job'?parseJob({...source,text:quote}):
-      parseTranscript({...source,speaker:row.speaker!,cues:[{timestamp:row.timestamp!,text:quote}]})
+    let matches:Signal[]
+    if(row.type==='job')matches=parseJob({...source,text:quote})
+    else{
+      if(!speaker||!timestamp||!/^(?:\d{1,2}:)?[0-5]\d:[0-5]\d$/.test(timestamp))
+        throw Error('Record '+(i+1)+': expected speaker and timestamp')
+      matches=parseTranscript({...source,speaker,cues:[{timestamp,text:quote}]})
+    }
     for(const result of matches){
       if(result.kind!=='context' && result.kind!=='intent')throw Error('Unsupported grant status')
       result.evidence=origin+' · '+result.evidence
@@ -66,7 +69,7 @@ export function importSignals(csv:string, provider:string, mapping:unknown={}) {
       signals.set(result.id,result)
     }
   }
-  return {signals:inputSchema.parse({signals:[...signals.values()]}).signals}
+  return {signals:inputSchema.shape.signals.parse([...signals.values()])}
 }
 
 type Candidate={provider:string,org:string,name:string,email:string,checkedOn:string}

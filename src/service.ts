@@ -45,12 +45,13 @@ export async function dashboardQueue():Promise<Queue|null>{
     failed:batch.warnings,changedKeys:batch.changedKeys,...queue(batch,serverClients(),warsawDay())}
 }
 
+const visibleContacts = (row:Lead) => row.reasons.includes('opt-out')?[]:row.directory
 function brief(row:Lead) {
   return {
     key:row.key, revision:row.revision, org:row.org.slice(0,160),
     lane:row.lane, kind:row.signal?.kind, status:row.status, action:row.action,
     pilot:row.client?.pilot,
-    contactCandidates:row.reasons.includes('opt-out')?0:row.directory.length,
+    contactCandidates:visibleContacts(row).length,
     eventDate:row.signal?.at, deadline:row.call?.deadline, partnerCutoff:row.signal?.kind==='intent'?row.signal.expires:undefined,
     jobDeadline:row.signal?.kind==='context'?row.signal.expires:undefined,
   }
@@ -59,7 +60,7 @@ function inspect(row:Lead) {
   const {signal,call}=row
   return {
     ...brief(row), reasons:row.reasons, matchedTopics:row.matchedTopics,
-    publicContactCandidates:row.reasons.includes('opt-out')?[]:row.directory.slice(0,5),
+    publicContactCandidates:visibleContacts(row).slice(0,5),
     signal:signal && {
       title:signal.title.slice(0,400), applicationId:signal.applicationId,
       url:signal.url, evidence:signal.evidence.slice(0,600),
@@ -74,17 +75,19 @@ function list(rows:Lead[], query='') {
   const page = query.match(/(?:^|\s)page:([1-9]\d{0,5})$/i)
   const offset = (Number(page?.[1]??1)-1)*limit
   const term = query.slice(0,page?.index).trim().toLowerCase()
-  const lanes = ['award','retry','intent','alert','monitor']
-  const matches = lanes.includes(term)
-    ? rows.filter(row=>row.lane===term)
-    : term==='zynt'?rows.filter(row=>row.signal?.id.startsWith('zynt:'))
-    : term==='loopster'?rows.filter(row=>row.signal?.id.startsWith('job:loopster:'))
-    : term==='bettercontact'?rows.filter(row=>!row.reasons.includes('opt-out')&&row.directory.some(c=>c.candidate))
-    : term==='jobs'?rows.filter(row=>row.signal?.id.startsWith('job:')||row.signal?.url.startsWith('https://bldg.pl/kariera/'))
-    : term==='podcasts'?rows.filter(row=>row.signal?.id.startsWith('podcast:'))
-    : term==='contacts'?rows.filter(row=>row.directory.length&&!row.reasons.includes('opt-out'))
-    : rows.filter(row=>[row.org,row.signal?.applicationId,row.signal?.title,row.call?.title,row.key]
-      .some(value=>value?.toLowerCase().includes(term)))
+  const isLane = ['award','retry','intent','alert','monitor'].includes(term)
+  const matches = rows.filter(row=>{
+    if(isLane)return row.lane===term
+    const {signal}=row
+    if(term==='zynt')return signal?.id.startsWith('zynt:')
+    if(term==='loopster')return signal?.id.startsWith('job:loopster:')
+    if(term==='bettercontact')return visibleContacts(row).some(c=>c.candidate)
+    if(term==='jobs')return signal?.id.startsWith('job:')||signal?.url.startsWith('https://bldg.pl/kariera/')
+    if(term==='podcasts')return signal?.id.startsWith('podcast:')
+    if(term==='contacts')return visibleContacts(row).length>0
+    return [row.org,signal?.applicationId,signal?.title,row.call?.title,row.key]
+      .some(value=>value?.toLowerCase().includes(term))
+  })
   // Show authorized reviews ahead of research-only prospects, then order by urgency.
   const rank = (r:Lead)=>r.status==='review'?0:r.draft?1:r.lane==='monitor'?3:2
   const deadline = (r:Lead)=>r.signal?.expires??r.call?.deadline??'9999-12-31'
@@ -105,35 +108,32 @@ export async function agentAction(action:Action,args:Args,scheduled=false):Promi
   let activity:ReturnType<typeof startActivity>|undefined
   try {
     let batch:Snapshot
-    let clients:Input['clients']
-    if(demo){
-      const data = inputSchema.parse(fixture)
-      clients=data.clients
+    const demoData=demo?inputSchema.parse(fixture):undefined
+    const clients=demoData?.clients??serverClients()
+    if(demoData){
+      const {signals,calls}=demoData
       batch=snapshot.parse({version:1,day:'2026-12-19',created:'2026-12-19T00:00:00.000Z',
-        counts:{signals:data.signals.length,calls:data.calls.length},signals:data.signals,calls:data.calls})
-    }else{
-      clients=serverClients()
-      if(action==='scan'){
-        stage='source collection'
-        const start=new Date()
-        activity=startActivity(start.toISOString())
-        const {collect}=await import('./sources.ts')
-        const pilot=process.env.WATERFLOW_STORAGE==='cloud'&&process.env.WATERFLOW_PILOT_ENABLED==='1'
-          ?(await import('./pilot.ts')).cloudPilot():undefined
-        const {data,failed,counts,contacts,warnings}=await collect({signals:[],calls:[],clients},false,
-          {update:activity.update,pilot,scheduled})
-        if(failed.length){
-          await activity.finish(false)
-          return {mode,failed,counts,saved:false,partial:true,leads:[]}
-        }
-        batch=snapshot.parse({version:1,day:warsawDay(start),created:start.toISOString(),
-          signals:data.signals,calls:data.calls,counts,contacts,warnings})
-      }else{
-        stage='snapshot loading'
-        const stored=await loadBatch()
-        if(stored===null)return {mode,error:'Run a scan first.'}
-        batch=snapshot.parse(stored)
+        counts:{signals:signals.length,calls:calls.length},signals,calls})
+    }else if(action==='scan'){
+      stage='source collection'
+      const start=new Date()
+      activity=startActivity(start.toISOString())
+      const {collect}=await import('./sources.ts')
+      const pilot=process.env.WATERFLOW_STORAGE==='cloud'&&process.env.WATERFLOW_PILOT_ENABLED==='1'
+        ?(await import('./pilot.ts')).cloudPilot():undefined
+      const {data,failed,counts,contacts,warnings}=await collect({signals:[],calls:[],clients},false,
+        {update:activity.update,pilot,scheduled})
+      if(failed.length){
+        await activity.finish(false)
+        return {mode,failed,counts,saved:false,partial:true,leads:[]}
       }
+      batch=snapshot.parse({version:1,day:warsawDay(start),created:start.toISOString(),
+        signals:data.signals,calls:data.calls,counts,contacts,warnings})
+    }else{
+      stage='snapshot loading'
+      const stored=await loadBatch()
+      if(stored===null)return {mode,error:'Run a scan first.'}
+      batch=snapshot.parse(stored)
     }
     const today=demo?batch.day:warsawDay()
     const info={mode,day:batch.day,created:batch.created,stale:batch.day!==today,warnings:batch.warnings}
@@ -142,14 +142,14 @@ export async function agentAction(action:Action,args:Args,scheduled=false):Promi
     const {rows}=queue(batch,clients,today)
     if(action==='scan'){
       stage='snapshot saving'
-      if(!demo){
-        activity?.update('save','running')
+      if(activity){
+        activity.update('save','running')
         const previous=await loadBatch()
         const last=previous===null?[]:queue(snapshot.parse(previous),clients,today).rows
         const seen=new Set(last.map(row=>row.revision))
         batch.changedKeys=rows.filter(row=>!seen.has(row.revision)).map(row=>row.key)
         await saveBatch(batch)
-        await activity?.finish(true,rows.length)
+        await activity.finish(true,rows.length)
       }
       const lanes:Record<string,number>={}
       for(const row of rows)lanes[row.lane]=(lanes[row.lane]??0)+1

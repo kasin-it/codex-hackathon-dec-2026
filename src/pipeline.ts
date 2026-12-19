@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
-import type { Call, Signal } from './types.ts'
+import { matchesOrg, normalize as norm } from './normalize.ts'
 
 const value = z.string().trim().min(1)
 const url = z.url({ protocol: /^https?$/ })
@@ -29,14 +29,15 @@ export const inputSchema = z.strictObject({
   signals:z.array(signalSchema).default([]), calls:z.array(callSchema).default([]),
   clients:z.array(profile).default([])
 })
+export type Signal = z.infer<typeof signalSchema>
+export type Call = z.infer<typeof callSchema>
 export type Input = z.infer<typeof inputSchema>
 export type Contact = {nip?:string, org:string, contact:string, role:string, email:string, phone:string, url:string, provider?:'BetterContact', candidate?:string}
 type Lane = 'award'|'retry'|'intent'|'alert'|'monitor'
 export function digest(data:unknown) {
   return createHash('sha256').update(JSON.stringify(data)).digest('hex').slice(0,20)
 }
-const norm = (s:string) => s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim()
-const matchesOrg = (s:Signal,c:Profile) => s.nip && c.nip ? s.nip===c.nip : norm(s.org)===norm(c.org)
+const topicsOf = (s?:Signal,p?:Profile) => s?.topics?.length?s.topics:p?.topics??[]
 export function warsawDay(now = new Date()){
   return new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Warsaw'}).format(now)
 }
@@ -100,36 +101,31 @@ export function buildQueue(input:Input, contacts:Contact[], today:string){
     if(lane!=='monitor'&&(p?.permission!=='granted'||!p.consentRef||!p.purposes.includes(lane)))reasons.push('no documented email permission for this purpose')
     if(c?.audience?.length&&!p?.audience.length)reasons.push('verify applicant type')
     const message=suppressed||conflict?null:draft(lane,s,c)
-    const matchedTopics=c?.topics.filter(t=>(s?.topics?.length?s.topics:p?.topics||[]).includes(t))
+    const topics=topicsOf(s,p)
+    const matchedTopics=c?.topics.filter(t=>topics.includes(t))
     const key=digest(s?['event',s.applicationId||s.id,norm(org)]:['alert',p!.id,c!.id])
     const action=lane==='award'?(s?.kind==='selected'?'Confirm signing before planning the first report':'Offer a first-report checklist by email'):
       lane==='retry'?(c?'Recheck appeals, compare call criteria and reusable sections':'Monitor new rounds and appeals'):
       lane==='intent'?'Verify the plan and deadline. Offer a partner document checklist':
       lane==='alert'?'Check live eligibility and deadline. Offer an application plan':'Monitor for an explicit decision or plan'
     const record={key,lane,org,signal:s,call:c,client:p,
-      matchedTopics,directory:contacts.filter(d=>s?.nip&&d.nip?s.nip===d.nip:norm(d.org)===norm(org)),action,
+      matchedTopics,directory:contacts.filter(d=>matchesOrg(s??{org},d)),action,
       status:reasons.length?'hold':'review',reasons,draft:message}
     return {...record,revision:digest(record)}
   }
   // An old rejection must not trigger a retry when a later revision supersedes it.
-  const groups=new Map<string,Signal[]>()
-  for(const s of signals){
-    const k=s.applicationId||s.id
-    if(!groups.has(k))groups.set(k,[])
-    groups.get(k)!.push(s)
-  }
+  const groups=Map.groupBy(signals,s=>s.applicationId||s.id)
   const queue=[]
   for(const group of groups.values()){
-    const sorted=group.sort((a,b)=>(b.at||'').localeCompare(a.at||''))
-    const s=sorted[0]
+    const [s]=group.sort((a,b)=>(b.at||'').localeCompare(a.at||''))
     const profiles=clients.filter(c=>matchesOrg(s,c)&&c.permission!=='opted-out')
     const p=profiles.length===1?profiles[0]:undefined
-    const conflict=profiles.length>1||sorted.some(other=>norm(s.org)!==norm(other.org)||
+    const conflict=profiles.length>1||group.some(other=>norm(s.org)!==norm(other.org)||
       (s.kind!==other.kind&&(!other.at||other.at===s.at)))
     const stale=(s.kind==='signed'||s.kind==='selected'||s.kind==='intent')&&s.at&&!s.expires&&
       Date.parse(today)-Date.parse(s.at)>90*86400000
     const lane=conflict||stale||(s.expires&&s.expires<=today)?'monitor':laneOf(s)
-    const topics=s.topics?.length?s.topics:p?.topics||[]
+    const topics=topicsOf(s,p)
     const score=(c:Call)=>c.topics.filter(t=>topics.includes(t)).length
     const c=lane==='retry'?usable.filter(x=>matches(x,topics,p))
       .sort((a,b)=>score(b)-score(a))[0]:undefined

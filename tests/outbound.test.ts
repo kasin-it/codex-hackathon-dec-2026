@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync, existsSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import test, { type TestContext } from 'node:test'
+import { readFileSync, existsSync } from 'node:fs'
+import { tempDir } from './temp-dir.ts'
+import test from 'node:test'
 import { deliver, receipt, resend } from '../src/delivery.ts'
 import { findEmail } from '../src/enrich.ts'
 import { buildQueue, inputSchema, profile, type Profile } from '../src/pipeline.ts'
@@ -20,7 +19,7 @@ const alert = (p: Profile = client, opportunity = call) =>
 const unexpected = async () => assert.fail('Unexpected transport call')
 const resendEnv={RESEND_API_KEY:'fake',RESEND_FROM:'sender@example.org',RESEND_REPLY_TO:'replies@example.org'}
 test('Resend receives only the explicitly reviewed plaintext email once',async t=>{
-  const dir=directory(t),row=alert()
+  const dir=tempDir(t),row=alert()
   let requests=0
   const send=resend(row.revision,resendEnv,async(url,init)=>{
     requests++
@@ -42,20 +41,15 @@ test('Resend receives only the explicitly reviewed plaintext email once',async t
 })
 test('Resend refuses incomplete config and reserves an unconfirmed attempt without leaking the response',async t=>{
   assert.throws(()=>resend('rev',{RESEND_API_KEY:'fake'}),/RESEND_FROM/)
-  const dir=directory(t),row=alert()
+  const dir=tempDir(t),row=alert()
   const send=resend(row.revision,resendEnv,async()=>Response.json({error:'sensitive data'},{status:403}))
   await assert.rejects(deliver(dir,row,row.revision,send,today),{message:'Resend HTTP 403. Check delivery history before retrying.'})
   assert.equal(JSON.parse(readFileSync(receipt(dir,row),'utf8')).status,'reserved')
   await assert.rejects(deliver(dir,row,row.revision,send,today),/Already attempted/)
 })
-function directory(t: TestContext) {
-  const path = mkdtempSync(join(tmpdir(), 'waterflow-outbound-'))
-  t.after(() => rmSync(path, { recursive: true, force: true }))
-  return path
-}
 
 test('verified roles, documented consent, purpose and applicant type are independently required', async t => {
-  const dir = directory(t)
+  const dir = tempDir(t)
   const missing: Partial<Profile>[] = [
     { roleVerified: false }, { roleSource: undefined }, { role: undefined },
     { contact: undefined }, { email: undefined }, { consentRef: undefined },
@@ -78,7 +72,7 @@ test('an opt-out on a different profile for the same address suppresses all cont
 })
 
 test('only the approved revision can be delivered, once per client and call even after an extension', async t => {
-  const dir = directory(t)
+  const dir = tempDir(t)
   const row = alert()
   const extended = alert(client, { ...call, deadline: '2027-04-24' })
   assert.equal(row.status, 'review')
@@ -98,7 +92,7 @@ test('only the approved revision can be delivered, once per client and call even
 })
 
 test('changing draft text or recipient in place invalidates the approval', async t => {
-  const dir = directory(t)
+  const dir = tempDir(t)
   const row = alert()
   for (const edited of [
     { ...row, draft: { ...row.draft!, text: 'Different message' } },
@@ -110,7 +104,7 @@ test('changing draft text or recipient in place invalidates the approval', async
 })
 
 test('an ambiguous SMTP timeout reserves the delivery until manual reconciliation', async t => {
-  const dir = directory(t)
+  const dir = tempDir(t)
   const row = alert()
   await assert.rejects(deliver(dir, row, row.revision, async () => { throw Error('timeout') }, today), /timeout/)
   assert.equal(JSON.parse(readFileSync(receipt(dir, row), 'utf8')).status, 'reserved')

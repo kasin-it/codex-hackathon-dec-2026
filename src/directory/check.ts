@@ -79,8 +79,9 @@ async function download(url: string) {
   } catch (error) {
     // Some university servers omit intermediate certificates. On macOS retry with
     // system trust via SecureTransport. Never bypass verification or follow redirects.
-    const cause = error instanceof Error ? error.cause as NodeJS.ErrnoException : undefined
-    if (process.platform !== 'darwin' || cause?.code !== 'UNABLE_TO_VERIFY_LEAF_SIGNATURE') throw error
+    const cause = error instanceof Error && error.cause
+    if (process.platform !== 'darwin' || !cause || typeof cause !== 'object' ||
+        !('code' in cause) || cause.code !== 'UNABLE_TO_VERIFY_LEAF_SIGNATURE') throw error
     const { stdout } = await promisify(execFile)('/usr/bin/curl', [
       '-q','--proto','=https','--max-time','10','--fail','--silent','--write-out','%{http_code}',url
     ], { maxBuffer: 3_000_000 })

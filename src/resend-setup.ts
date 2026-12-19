@@ -1,7 +1,6 @@
 import { z } from 'zod'
 import { digest } from './pipeline.ts'
 
-
 const simulator='delivered@resend.dev'
 const testSender='onboarding@resend.dev'
 export function resendMode(env:NodeJS.ProcessEnv=process.env){
@@ -16,10 +15,11 @@ export function resendMode(env:NodeJS.ProcessEnv=process.env){
 // authentication, but does not establish access to a particular sender domain.
 export async function checkResend(env:NodeJS.ProcessEnv=process.env,request=fetch){
   const mode=resendMode(env)
-  if(mode==='unconfigured'||mode==='invalid')return {mode,access:'unchecked'}
+  const key=env.RESEND_API_KEY?.trim()
+  if(!key||mode==='invalid')return {mode,access:'unchecked'}
   try{
     const res=await request('https://api.resend.com/domains?limit=1',{
-      method:'GET',headers:{Authorization:'Bearer '+env.RESEND_API_KEY!.trim(),Accept:'application/json'},
+      method:'GET',headers:{Authorization:'Bearer '+key,Accept:'application/json'},
       redirect:'error',signal:AbortSignal.timeout(8000)
     })
     const body=await res.json().catch(()=>null)

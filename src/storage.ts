@@ -1,5 +1,6 @@
-import { randomUUID } from 'node:crypto'
-import { mkdirSync, readFileSync, renameSync, writeFileSync, rmSync } from 'node:fs'
+import { writeAtomic } from './atomic-file.ts'
+import { validWorkspace } from './workspace.ts'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { cloudSnapshots } from './storage/cloud.ts'
 
@@ -13,7 +14,7 @@ function localSnapshots(file:string){
   function load():unknown|null{
     try {return JSON.parse(readFileSync(file,'utf8'))}
     catch(error){
-      if((error as NodeJS.ErrnoException).code==='ENOENT')return null
+      if(error instanceof Error&&'code' in error&&error.code==='ENOENT')return null
       throw error
     }
   }
@@ -26,12 +27,8 @@ function localSnapshots(file:string){
         if(start>created||(start===created&&JSON.stringify(previous)!==text))
           throw Error('A newer or conflicting scan already exists')
       }
-      const tmp=file+'.'+randomUUID()
       mkdirSync(resolve(file,'..'),{recursive:true,mode:0o700})
-      try {
-        writeFileSync(tmp,text,{mode:0o600,flag:'wx'})
-        renameSync(tmp,file)
-      } finally { rmSync(tmp,{force:true}) }
+      writeAtomic(file,text)
     }
   }
 }
@@ -45,7 +42,7 @@ function createdAt(batch:unknown){
 
 async function store(){
   const workspace=required('WATERFLOW_WORKSPACE')
-  if(!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(workspace))throw Error('Invalid WATERFLOW_WORKSPACE')
+  if(!validWorkspace(workspace))throw Error('Invalid WATERFLOW_WORKSPACE')
   const mode=required('WATERFLOW_STORAGE')
   if(mode==='local'){
     if(process.env.VERCEL||process.env.VERCEL_ENV)throw Error('Local storage is disabled on Vercel')

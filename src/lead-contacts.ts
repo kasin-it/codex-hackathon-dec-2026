@@ -1,14 +1,11 @@
 import {load} from 'cheerio'
 import {setTimeout as delay} from 'node:timers/promises'
 import {z} from 'zod'
-import type {Signal} from './types.ts'
+import {matchesOrg, normalize as norm, type Organization} from './normalize.ts'
 import type {Contact} from './pipeline.ts'
 import {inspectDirectory} from './directory/check.ts'
 
-type Org = Pick<Signal,'org'|'nip'>
 type Failure = (name:string, error:unknown)=>void
-const norm = (v:string)=>v.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim()
-const matches = (a:Org,b:Org)=>a.nip&&b.nip?a.nip===b.nip:norm(a.org)===norm(b.org)
 const api='https://radon.nauka.gov.pl/opendata/polon/institutions'
 const page=z.object({
   pagination:z.object({maxCount:z.int().nonnegative(),token:z.string().nullish()}),
@@ -20,7 +17,7 @@ const page=z.object({
 type Institution=z.infer<typeof page>['results'][number]
 
 function polishPhone(value?:string|null){
-  if(!value||!/^[+\d\s().\/-]+$/.test(value))return ''
+  if(!value||!/^[+\d\s()./-]+$/.test(value))return ''
   const digits=value.replace(/\D/g,'')
   if(/^48[1-9]\d{8}$/.test(digits))return digits
   return /^[1-9]\d{8}$/.test(digits)&&!value.includes('+')?'48'+digits:''
@@ -34,12 +31,13 @@ function diagnostic(error:unknown):DirectoryError{
   if(error instanceof Error){
     if(error.name==='TimeoutError')return new DirectoryError('timeout')
     if(error.name==='AbortError')return new DirectoryError('aborted')
-    const cause=error.cause as NodeJS.ErrnoException|undefined
-    const code=cause?.code
-    if(code&&['ETIMEDOUT','ECONNRESET','ECONNREFUSED','ENOTFOUND','EAI_AGAIN','UND_ERR_CONNECT_TIMEOUT',
+    const {cause}=error
+    if(!cause||typeof cause!=='object')return new DirectoryError('unavailable')
+    const code='code' in cause&&cause.code
+    if(typeof code==='string'&&['ETIMEDOUT','ECONNRESET','ECONNREFUSED','ENOTFOUND','EAI_AGAIN','UND_ERR_CONNECT_TIMEOUT',
       'UND_ERR_SOCKET','UNABLE_TO_VERIFY_LEAF_SIGNATURE','CERT_HAS_EXPIRED','ERR_TLS_CERT_ALTNAME_INVALID'].includes(code))
       return new DirectoryError(code)
-    if(cause?.message==='unexpected redirect')return new DirectoryError('redirect')
+    if('message' in cause&&cause.message==='unexpected redirect')return new DirectoryError('redirect')
   }
   return new DirectoryError('unavailable')
 }
@@ -56,7 +54,7 @@ async function download(url:string,deadline:AbortSignal){
 // Retry a single read-only page once within the existing overall time limit.
 // Access restrictions, certificate errors and changed staff entries stay final.
 async function directoryPage(url:string,deadline:AbortSignal){
-  const read=async()=>await (await download(url,deadline)).text()
+  const read=async()=>(await download(url,deadline)).text()
   try{return await read()}catch(error){
     const failure=diagnostic(error)
     if(deadline.aborted||!['timeout','ETIMEDOUT','ECONNRESET','EAI_AGAIN','UND_ERR_CONNECT_TIMEOUT',
@@ -66,7 +64,7 @@ async function directoryPage(url:string,deadline:AbortSignal){
   }
 }
 
-async function institutions(orgs:Org[],deadline:AbortSignal):Promise<Contact[]>{
+async function institutions(orgs:Organization[],deadline:AbortSignal):Promise<Contact[]>{
   // Resolve only against a complete, stable directory. A second page can contain
   // a homonym, so never publish the first match from a partial response.
   const entries=new Map<string,Institution>()
@@ -127,11 +125,12 @@ function curatedContact(row:Contact,html:string):Contact[]{
   if(check.status!=='verified')return []
   if(row.contact==='Company office')return [{...row,contact:'Biuro firmy'}]
   const $=load(html)
-  const selector=row.url==='https://www.pcss.pl/kierownictwo/'?'.et_pb_column':'.card h2'
-  const role=row.url==='https://www.pcss.pl/kierownictwo/'?row.role:'kierownik'
+  const pcss=row.url==='https://www.pcss.pl/kierownictwo/'
+  const selector=pcss?'.et_pb_column':'.card h2'
+  const role=norm(pcss?row.role:'kierownik'), name=norm(row.contact)
   const found=$(selector).filter((_,el)=>{
     const text=norm($(el).text())
-    return text.includes(norm(row.contact))&&text.includes(norm(role))
+    return text.includes(name)&&text.includes(role)
   })
   return found.length===1?[{...row}]:[]
 }
@@ -141,8 +140,9 @@ function projectOffice(html:string):Contact[]{
   const rows:Contact[]=[]
   $('.entry-content p').each((_,el)=>{
     const p=$(el)
-    if(p.find('strong').length!==1)return
-    const contact=p.find('strong').text().trim()
+    const name=p.find('strong')
+    if(name.length!==1)return
+    const contact=name.text().trim()
     if(!/^\p{Lu}[\p{L}-]+ \p{Lu}[\p{L}-]+$/u.test(contact))return
     p.find('br').replaceWith(' ')
     const text=p.text().replace(/\s+/gu,' ').trim()
@@ -155,10 +155,10 @@ function projectOffice(html:string):Contact[]{
   return rows
 }
 
-export async function enrichContacts(signals:Org[],onFailure?:Failure):Promise<Contact[]>{
+export async function enrichContacts(signals:Organization[],onFailure?:Failure):Promise<Contact[]>{
   if(!signals.length)return []
   const deadline=AbortSignal.timeout(18000)
-  const sources=[civitas,...curated].filter(source=>signals.some(s=>matches(source,s)))
+  const sources=[civitas,...curated].filter(source=>signals.some(s=>matchesOrg(source,s)))
   const jobs=[institutions(signals,deadline),...sources.map(async source=>{
     const html=await directoryPage(source.url,deadline)
     const rows='contact' in source?curatedContact(source,html):projectOffice(html)

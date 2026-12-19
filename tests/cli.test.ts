@@ -1,8 +1,8 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { tempDir } from './temp-dir.ts'
 import { join } from 'node:path'
 
 // Run real CLI processes in a private workspace with no credentials. Isolate only
@@ -27,8 +27,7 @@ const client={id:'test',org:'Test client',alerts:true,topics:['rd'],email:'test@
   permission:'granted',purposes:['alert'],consentRef:'fixture'}
 
 function workspace(t:TestContext){
-  const dir=mkdtempSync(join(tmpdir(),'waterflow-cli-'))
-  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const dir=tempDir(t)
   const input=(calls=[call])=>writeFileSync(join(dir,'input.json'),JSON.stringify({calls,clients:[client]}))
   const run=(args:string[],fail=false,offline=false)=>{
     const result=spawnSync(process.execPath,['--import',preload,'src/cli.ts',...args],{

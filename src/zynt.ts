@@ -1,8 +1,9 @@
 import { z } from 'zod'
 import { digest, warsawDay } from './pipeline.ts'
+import { normalize } from './normalize.ts'
 import type { Signal } from './types.ts'
 
-const endpoint='https://app.getzynt.com/api/v1/signals'
+const endpoint='https://app.getzynt.com/api/v1/'
 const fields='id,title,summary,source_url,received_at,companies,status'
 const page=z.object({
   data:z.array(z.unknown()).max(100),
@@ -19,7 +20,17 @@ const rowSchema=z.object({
 type Row=z.infer<typeof rowSchema>
 type Options={apiKey?:string,existing?:Signal[],request?:typeof fetch,now?:Date}
 type Result={mode:'disabled'|'live',signals:Signal[],received:number,truncated:boolean}
-const normalize=(text:string)=>text.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim()
+
+function zyntReader(key:string,request=fetch){
+  const signal=AbortSignal.timeout(15000)
+  return async (path:string):Promise<unknown>=>{
+    const res=await request(endpoint+path,{
+      method:'GET',headers:{Authorization:'Bearer '+key,Accept:'application/json'},redirect:'error',signal
+    }).catch(()=>{throw Error('Zynt request failed')})
+    if(!res.ok)throw Error('Zynt HTTP '+res.status)
+    return res.json().catch(()=>null)
+  }
+}
 
 // Never fetch an article or expose a private Zynt app link, account id or tracking parameters.
 function publicLink(raw:string){
@@ -29,13 +40,20 @@ function publicLink(raw:string){
   let path:string
   try{path=decodeURIComponent(u.pathname)}catch{return}
   if(/@|[\u0000-\u001f]|\b(?:token|secret|password|invite|login|reset)\b|\+48[\d-]{9,}/i.test(path))return
-  for(const key of [...u.searchParams.keys()]){
+  for(const key of new Set(u.searchParams.keys())){
     if(!/^(?:id|p|articleId|jobId)$/i.test(key)||u.searchParams.getAll(key).length!==1||
       !/^\d{1,20}$/.test(u.searchParams.get(key)!))u.searchParams.delete(key)
   }
   u.hash=''
   if(u.pathname==='/'&&!u.search)return
   return u.href
+}
+
+function existingKeys(existing:Signal[]=[]){
+  return new Set(existing.flatMap(s=>{
+    const link=publicLink(s.url)
+    return link?[s.id,normalize(s.org)+'|'+link]:[s.id]
+  }))
 }
 
 // Use labels, never verbatim vendor copy. Generic investment and capital raises do not qualify.
@@ -78,20 +96,11 @@ export async function scrapeZynt(options:Options={}):Promise<Result>{
   const now=options.now??new Date()
   const earliest=now.getTime()-90*86400000
   const params=new URLSearchParams({fields,sort:'newest',received_after:new Date(earliest).toISOString(),limit:'100'})
-  const ids=new Set<string>(),seen=new Set<string>()
+  const ids=new Set<string>(),seen=existingKeys(options.existing)
   const signals:Signal[]=[]
-  for(const s of options.existing??[]){
-    seen.add(s.id)
-    const link=publicLink(s.url)
-    if(link)seen.add(normalize(s.org)+'|'+link)
-  }
-  const deadline=AbortSignal.timeout(15000)
+  const get=zyntReader(key,options.request)
   for(let n=0;n<3;n++){
-    const res=await (options.request??fetch)(endpoint+'?'+params,{
-      method:'GET',headers:{Authorization:'Bearer '+key,Accept:'application/json'},redirect:'error',signal:deadline
-    }).catch(()=>{throw Error('Zynt request failed')})
-    if(!res.ok)throw Error('Zynt HTTP '+res.status)
-    const result=page.safeParse(await res.json().catch(()=>null))
+    const result=page.safeParse(await get('signals?'+params))
     if(!result.success)throw Error('Unexpected Zynt page')
     for(const record of result.data.data){
       const parsed=rowSchema.safeParse(record)
@@ -135,20 +144,13 @@ export async function scrapeZyntTimelines(options:Options={}){
   if(!key)return {signals,received,truncated,failed}
   const now=options.now??new Date()
   const earliest=now.getTime()-90*86400000
-  const deadline=AbortSignal.timeout(15000)
-  async function get(path:string){
-    const res=await (options.request??fetch)('https://app.getzynt.com/api/v1/companies/'+path,{
-      method:'GET',headers:{Authorization:'Bearer '+key,Accept:'application/json'},redirect:'error',signal:deadline
-    })
-    if(!res.ok)throw Error('Zynt HTTP '+res.status)
-    return res.json()
-  }
+  const get=zyntReader(key,options.request)
   const pages=await Promise.allSettled(institutions.map(async ([domain,org,name])=>{
-    const company=identity.parse(await get('lookup?website='+domain))
+    const company=identity.parse(await get('companies/lookup?website='+domain))
     const host=company.website_url?URL.parse(company.website_url)?.hostname.replace(/^www\./,''):domain
     if(company.domain.toLowerCase().replace(/^www\./,'')!==domain||host!==domain||!name.test(company.name))
       throw Error('Unconfirmed Zynt organization')
-    const base=company.id+'/timeline?period=90&limit=100'
+    const base='companies/'+company.id+'/timeline?period=90&limit=100'
     const result=timelinePage.parse(await get(base))
     const cursors=new Set<string>()
     while(result.next_cursor&&cursors.size<2){
@@ -163,12 +165,7 @@ export async function scrapeZyntTimelines(options:Options={}){
     }
     return {org,...result}
   }))
-  const seen=new Set<string>()
-  for(const s of options.existing??[]){
-    seen.add(s.id)
-    const link=publicLink(s.url)
-    if(link)seen.add(normalize(s.org)+'|'+link)
-  }
+  const seen=existingKeys(options.existing)
   for(const response of pages){
     if(response.status==='rejected'){failed++;continue}
     const {org,data,next_cursor}=response.value

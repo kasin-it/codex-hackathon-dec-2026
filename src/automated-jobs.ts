@@ -4,6 +4,8 @@ import type { Signal } from './types.ts'
 import { scrapeLoopster } from './loopster.ts'
 import { remaining, type Pilot } from './pilot.ts'
 
+const savedJobs=z.object({signals:z.array(signalSchema)})
+
 export async function automateJobs(existing:Signal[],pilot:Pilot,scheduled:boolean,
   search=scrapeLoopster,now=new Date()){
   const today=warsawDay(now)
@@ -12,7 +14,7 @@ export async function automateJobs(existing:Signal[],pilot:Pilot,scheduled:boole
   const earliest=warsawDay(new Date(now.getTime()-90*86400000))
   const signals:Signal[]=[]
   for(const entry of entries){
-    const saved=z.object({signals:z.array(signalSchema)}).safeParse(entry.result)
+    const saved=savedJobs.safeParse(entry.result)
     if(!saved.success)continue
     for(const s of saved.data.signals){
       if(!s.id.startsWith('job:loopster:')||!s.at||s.at<earliest||s.expires&&s.expires<=today||seen.has(s.id)||seen.has(s.url))continue

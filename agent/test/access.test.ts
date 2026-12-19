@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
+import { z } from 'zod'
 import { SignJWT } from 'jose'
 import { audience, issuer, authenticate, requireAccess, signingKey } from '../lib/auth.ts'
 
@@ -36,26 +37,26 @@ test('JWT must have valid role, expiration, workspace, issuer, audience and subj
 test('fixture tools expose four paths and gate a specific draft revision',async()=>{
   process.env.WATERFLOW_DEMO='1'
   const status=(await import('../agent/tools/pipeline_status.ts')).default
-  assert.deepEqual(await status.execute({},{session:{auth:{current:await auth('analyst')}}} as never),{mode:'demo',sending:false})
-  await assert.rejects(async()=>status.execute({},{session:{auth:{current:null}}} as never))
   const scan=(await import('../agent/tools/scan_grants.ts')).default
   const list=(await import('../agent/tools/list_leads.ts')).default
   const inspect=(await import('../agent/tools/inspect_lead.ts')).default
   const draft=(await import('../agent/tools/review_draft.ts')).default
-  const caller=async (role:string)=>({session:{auth:{current:await auth(role)}}})
+  type Context=Parameters<typeof status.execute>[1]
+  const caller=async (role?:string)=>({session:{auth:{current:role?await auth(role):null}}} as Context)
   const review=await caller('reviewer')
   const analyst=await caller('analyst')
-  const result=await scan.execute({},analyst as never) as {lanes:Record<string,number>}
+  assert.deepEqual(await status.execute({},analyst),{mode:'demo',sending:false})
+  await assert.rejects(async()=>status.execute({},await caller()))
+  const result=z.object({lanes:z.unknown()}).parse(await scan.execute({},analyst))
   assert.deepEqual(result.lanes,{retry:1,award:1,intent:1,alert:1})
-  const rows=await list.execute({query:'SWPS'},analyst as never) as {leads:{key:string}[]}
+  const rows=z.object({leads:z.array(z.object({key:z.string()}))}).parse(await list.execute({query:'SWPS'},analyst))
   const key=rows.leads[0].key
-  const lead=await inspect.execute({key},analyst as never) as {revision:string}
+  const lead=z.looseObject({revision:z.string()}).parse(await inspect.execute({key},analyst))
   assert.ok(!('draft' in lead))
   const request={key,revision:lead.revision}
   assert.ok(draft.approval)
-  await assert.rejects(async()=>draft.execute(request,analyst as never))
-  const preview=await draft.execute(request,review as never) as {previewOnly:boolean}
-  assert.equal(preview.previewOnly,true)
-  const stale=await draft.execute({...request,revision:'0'.repeat(20)},review as never) as {error:string}
-  assert.match(stale.error,/Stale/)
+  await assert.rejects(async()=>draft.execute(request,analyst))
+  assert.partialDeepStrictEqual(await draft.execute(request,review),{previewOnly:true})
+  const stale=await draft.execute({...request,revision:'0'.repeat(20)},review)
+  assert.match(z.object({error:z.string()}).parse(stale).error,/Stale/)
 })

@@ -1,7 +1,3 @@
-// From the project root (no server needed)
-// npm install --no-save --package-lock=false playwright@1.62.1
-// npx playwright install chromium
-// npx playwright test tests/gtm-flow.spec.cjs
 const { test, expect } = require('playwright/test')
 const { resolve } = require('node:path')
 const { pathToFileURL } = require('node:url')

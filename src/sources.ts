@@ -1,8 +1,7 @@
 import { checkResend } from './resend-setup.ts'
 import { scrapeZynt,scrapeZyntTimelines } from './zynt.ts'
-import { remaining } from './pilot.ts'
+import { remaining, type Pilot } from './pilot.ts'
 import type { Update } from './activity.ts'
-import type { Pilot } from './pilot.ts'
 import { automateJobs } from './automated-jobs.ts'
 import { automateContacts } from './automated-contacts.ts'
 import { readFileSync } from 'node:fs'
@@ -35,7 +34,7 @@ export function directory():Contact[]{
 export async function collect(input:Input,archiveAudio=false,options:{update?:Update,pilot?:Pilot,scheduled?:boolean}={}){
   const {update,pilot}=options
   const scheduled=!!pilot&&!!options.scheduled
-  const adapters={decisions:scrapeDecisions,signed:scrapeSigned,calls:scrapeCalls,intent:scrapeIntent}
+  const adapters=[['decisions',scrapeDecisions],['signed',scrapeSigned],['calls',scrapeCalls],['intent',scrapeIntent]] as const
   const failed:string[]=[],counts:Record<string,number>={}
   function failure(source:string,error:unknown){
     if (!failed.includes(source)) failed.push(source)
@@ -48,7 +47,7 @@ export async function collect(input:Input,archiveAudio=false,options:{update?:Up
   async function optional(name:'jobs'|'podcasts',read:typeof scrapeJobBoards){
     update?.(name,'running')
     try{
-      const signals=inputSchema.parse({signals:await read(feed=>warn(name+'.'+feed))}).signals
+      const signals=inputSchema.shape.signals.parse(await read(feed=>warn(name+'.'+feed)))
       counts[name]=signals.length
       return signals
     }catch{warn(name);return []}
@@ -61,8 +60,7 @@ export async function collect(input:Input,archiveAudio=false,options:{update?:Up
   const jobs=optional('jobs',scrapeJobBoards)
   const podcasts=optional('podcasts',fail=>scrapePodcasts(fail,archiveAudio,{scheduled,counts,
     reserveMinutes:pilot?(id,minutes)=>pilot.reserve('podcasts',id,minutes):undefined}))
-  for(const name of Object.keys(adapters) as (keyof typeof adapters)[]){
-    const fetchRows=adapters[name]
+  for(const [name,fetchRows] of adapters){
     update?.(name,'running')
     try{
       const rows=await fetchRows((subfeed,error)=>failure(name+'.'+subfeed,error))
@@ -125,14 +123,12 @@ export async function collect(input:Input,archiveAudio=false,options:{update?:Up
       update?.('bettercontact',result.failed?'warning':'complete',result.found,
         'Adresy do weryfikacji · oczekujące: '+result.pending+' · pominięte: '+result.skipped+' · błędy: '+result.failed,result.eligible)
     }catch{warn('bettercontact');update?.('bettercontact','warning')}
-  }else update?.('bettercontact','disabled',undefined,'Uruchamiany w chmurze')
-  if(pilot){
     try{
       const [email,audio]=await Promise.all([pilot.history('bettercontact'),pilot.history('podcasts')])
       counts.bettercontactLeft=remaining('bettercontact',email)
       counts.podcastLeft=remaining('podcasts',audio)
     }catch{warn('pilot')}
-  }
+  }else update?.('bettercontact','disabled',undefined,'Uruchamiany w chmurze')
   if(mail){
     update?.('resend','running')
     const {access,mode}=await mail

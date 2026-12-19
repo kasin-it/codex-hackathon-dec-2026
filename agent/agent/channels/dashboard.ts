@@ -4,7 +4,7 @@ import { warsawDay } from '../../../src/pipeline.ts'
 
 export default defineChannel({
   routes:[
-    POST('/dashboard/login',async(request)=>login(request)),
+    POST('/dashboard/login',login),
     POST('/dashboard/logout',async()=>logout()),
     GET('/dashboard',async request=>{
       if(!await canRead(request))return loginForm()

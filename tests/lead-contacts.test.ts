@@ -14,8 +14,9 @@ function directory(t:TestContext,resolve:(url:URL)=>Response){
   const calls:URL[]=[]
   t.mock.method(globalThis,'fetch',async (url:string,options:RequestInit)=>{
     assert.equal(options.redirect,'error')
-    calls.push(new URL(url))
-    return resolve(calls.at(-1)!)
+    const target=new URL(url)
+    calls.push(target)
+    return resolve(target)
   })
   return calls
 }
@@ -131,7 +132,8 @@ test('access restrictions, invalid certificates and missing entries fail once wi
   for(;index<failures.length;index++){
     const rows=await enrichContacts([{org:'Uniwersytet w Białymstoku'}],(name,error)=>{
       assert.equal(name,'uwb.edu.pl')
-      errors.push((error as Error).message)
+      assert.ok(error instanceof Error)
+      errors.push(error.message)
     })
     assert.deepEqual(rows,[])
   }

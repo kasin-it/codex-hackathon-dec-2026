@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { writeFileSync } from 'node:fs'
+import { tempDir } from './temp-dir.ts'
 import { join } from 'node:path'
 import { sourceReport } from '../src/source-report.ts'
 
@@ -49,8 +49,7 @@ test('old, empty, missing and failed sources are distinct, with links restricted
 })
 
 test('CLI reports the newest partial scan and flags a later interrupted run',t=>{
-  const dir=mkdtempSync(join(tmpdir(),'waterflow-sources-'))
-  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const dir=tempDir(t)
   const run=()=>execFileSync(process.execPath,['src/source-report.ts'],{
     encoding:'utf8', env:{WATERFLOW_DIR:dir},
   })

@@ -1,14 +1,13 @@
 import { test, type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { tempDir } from './temp-dir.ts'
 import { join } from 'node:path'
 import { transcribeLocal } from '../src/transcribe-local.ts'
 
 const vtt='WEBVTT\n\n00:00:00.000 --> 00:00:12.000\n Test\n'
 function setup(t:TestContext){
-  const root=mkdtempSync(join(tmpdir(),'waterflow-speech-'))
-  t.after(()=>rmSync(root,{recursive:true,force:true}))
+  const root=tempDir(t)
   const dir=join(root,'podcasts')
   mkdirSync(dir)
   const model=join(root,'model')

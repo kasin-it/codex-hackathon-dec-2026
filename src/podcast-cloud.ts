@@ -1,3 +1,4 @@
+import { validWorkspace } from './workspace.ts'
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { readPart, transcribePart, type Recording } from './podcast-audio.ts'
@@ -23,7 +24,7 @@ type Cache={
 
 export async function cloudCache():Promise<Cache>{
   const workspace=process.env.WATERFLOW_WORKSPACE
-  if(!workspace||!(/^[a-z0-9][a-z0-9_-]{0,63}$/).test(workspace)||!process.env.BLOB_READ_WRITE_TOKEN)
+  if(!validWorkspace(workspace)||!process.env.BLOB_READ_WRITE_TOKEN)
     throw Error('Missing private podcast storage')
   const {get,put}=await import('@vercel/blob')
   const path=(key:string)=>'waterflow/'+workspace+'/podcasts/'+key+'.json'
@@ -79,8 +80,9 @@ export async function localEvidence(recording:Recording):Promise<Progress|null>{
   const time=(stamp:string)=>stamp.split(':').reduce((n,s)=>n*60+Number(s),0)
   const segments=[...text.matchAll(/^(\d\d:\d\d:\d\d\.\d{3}) --> (\d\d:\d\d:\d\d\.\d{3})\r?\n([^\r\n]+)/gm)]
     .map(m=>({startSecond:time(m[1]),end:time(m[2]),text:m[3]}))
-  if(!text.startsWith('WEBVTT')||!segments.length)throw Error('Invalid local captions')
-  return progress.parse({offset:recording.size,seconds:segments.at(-1)!.end,cue:findCue(segments)})
+  const last=segments.at(-1)
+  if(!text.startsWith('WEBVTT')||!last)throw Error('Invalid local captions')
+  return progress.parse({offset:recording.size,seconds:last.end,cue:findCue(segments)})
 }
 
 function explain(talk:Talk,state:Progress,done:boolean){
@@ -111,11 +113,11 @@ export async function annotatePodcasts(talks:Talk[],options:PodcastOptions&{coun
   for(const talk of talks){
     let state:Progress|undefined
     const item=talk.recording
+    if(!item){
+      if(cloud)warn?.('transcription',Error('Podcast recording could not be processed'))
+      continue
+    }
     try{
-      if(!item){
-        if(cloud)throw Error('No stable recording version')
-        continue
-      }
       const key=cacheKey(item)
       const saved=await store?.read(key)
       state=saved?.state
@@ -151,7 +153,7 @@ export async function annotatePodcasts(talks:Talk[],options:PodcastOptions&{coun
     }catch{
       warn?.('transcription',Error('Podcast recording could not be processed'))
     }
-    if(!state||!item)continue
+    if(!state)continue
     const done=state.offset===item.size
     if(done){counts.podcastPending--;counts.podcastTranscribed++}
     explain(talk,state,done)

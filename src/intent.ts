@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { load } from 'cheerio'
+import { z } from 'zod'
 import type { Signal } from './types.ts'
 
 type Source = Pick<Signal, 'org'|'url'|'title'|'at'|'topics'|'expires'>
@@ -64,10 +65,10 @@ export function parsePartnerNotice(source: Source & { text: string }): Signal[] 
   if (!/naborze partnera|nabór (?:na )?partnera/iu.test(source.title)
     || /wynik|unieważni|odwołani|anulowan|zakończeni/iu.test(source.title)
     || !/ogłasza otwarty nabór (?:na )?partnera/iu.test(body)) return []
-  const match = body.match(/(?:Powiat|Gmina|Miasto) [\p{Lu}][\p{L}-]+(?: [\p{Lu}][\p{L}-]+)? zamierza złożyć w odpowiedzi na konkurs nr [A-Z]{3,8}[\w.\/-]+\/\d{2,4}/u)
+  const match = body.match(/(?:Powiat|Gmina|Miasto) \p{Lu}[\p{L}-]+(?: \p{Lu}[\p{L}-]+)? zamierza złożyć w odpowiedzi na konkurs nr ([A-Z]{3,8}[\w./-]+\/\d{2,4})/u)
   if (!match || !match[0].startsWith(source.org + ' zamierza')) return []
   const row = signal(source, 'partner', 'intent', match[0])
-  row.title = 'Wspólny wniosek w konkursie ' + match[0].split(' nr ')[1]
+  row.title = 'Wspólny wniosek w konkursie ' + match[1]
   if (/szkoł|szkół|edukac|oświat/iu.test(source.title + ' ' + body)) row.topics = ['education']
   addTerms(row, body)
   return [row]
@@ -81,16 +82,18 @@ async function get(url: string) {
 
 async function tarnow() {
   const feed = 'https://powiattarnowski.pl/wp-json/wp/v2/posts?search=nab%C3%B3r%20partnera&per_page=10&_fields=id,title,date,link,content'
-  type Post = { link:string, title:{rendered:string}, date:string, content:{rendered:string} }
-  const posts = await (await get(feed)).json() as Post[]
-  return posts.flatMap(post => {
-    if (!post.link.startsWith('https://powiattarnowski.pl/starostwo/')) return []
-    const $ = load(post.content.rendered)
+  const rendered = z.object({rendered:z.string()})
+  const post = z.object({title:rendered, date:z.string(), content:rendered})
+  const posts = z.array(z.looseObject({link:z.string()})).parse(await (await get(feed)).json())
+  return posts.flatMap(entry => {
+    if (!entry.link.startsWith('https://powiattarnowski.pl/starostwo/')) return []
+    const {title, date, content} = post.parse(entry)
+    const $ = load(content.rendered)
     $('script,style,noscript').remove()
     $('br').replaceWith(' ')
     return parsePartnerNotice({
-      org: 'Powiat Tarnowski', url: post.link, title: tidy(load(post.title.rendered).text()),
-      at: post.date.slice(0,10), text: $.text(),
+      org: 'Powiat Tarnowski', url: entry.link, title: tidy(load(title.rendered).text()),
+      at: date.slice(0,10), text: $.text(),
     })
   })
 }
@@ -141,10 +144,9 @@ async function dabrowa(onFailure?: Failure) {
       const attachment = article.find('a[href^="/attachment/"]').filter((_, el) =>
         /^Ogłoszenie\b/iu.test(tidy(doc(el).text())) && /\.pdf/iu.test(doc(el).text())
       ).first().attr('href')
-      if (attachment && /^\/attachment\/[a-f0-9-]{36}$/i.test(attachment)) {
-        const pdfUrl = new URL(attachment, base).href
-        addTerms(row, await readTerms(pdfUrl), pdfUrl)
-      }
+      if (!attachment || !/^\/attachment\/[a-f0-9-]{36}$/i.test(attachment)) continue
+      const pdfUrl = new URL(attachment, base).href
+      addTerms(row, await readTerms(pdfUrl), pdfUrl)
     } catch (error) {
       if (!onFailure) throw error
       onFailure('dabrowa', error)
@@ -158,7 +160,7 @@ async function careers(onFailure?: Failure) {
   const $ = load(await (await get(root)).text())
   const rows: Signal[] = []
   for (const a of $('h3 a[href]').toArray().slice(0, 5)) {
-    const href = $(a).attr('href')!
+    const href = $(a).attr('href') ?? ''
     if (!/^https?:\/\/bldg\.pl\/kariera\/[a-z\d-]+\/?$/.test(href)) continue
     const url = href.replace(/^http:/, 'https:').replace(/\/?$/, '/')
     try {

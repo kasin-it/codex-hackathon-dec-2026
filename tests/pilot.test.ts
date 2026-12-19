@@ -1,8 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { tempDir } from './temp-dir.ts'
 import { readActivity,startActivity } from '../src/activity.ts'
 import { automateContacts,eligibleContacts } from '../src/automated-contacts.ts'
 import { automateJobs } from '../src/automated-jobs.ts'
@@ -94,8 +92,7 @@ test('Loopster caches normalized jobs, limits retrieval and skips duplicate days
 })
 
 test('only the newest scan owns activity even when the previous scan fails late',async t=>{
-  const dir=mkdtempSync(join(tmpdir(),'wf-progress-'))
-  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const dir=tempDir(t)
   const earlier=startActivity(new Date(Date.now()-1000).toISOString(),dir)
   const current=startActivity(new Date().toISOString(),dir)
   current.update('jobs','complete',4)

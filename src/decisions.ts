@@ -35,7 +35,6 @@ function classify(status: string): Signal['kind'] | undefined {
   if (/^(zaakceptowany|Pozytywny – wybrany dodofinansowania|Wybrany do dofinansowania)$/.test(status)) return 'selected'
   if (/^(odrzucony(?: - niska jakość)?|Negatywny – odrzucony na etapie oceny merytorycznej|Niewybrany do dofinansowania)$/.test(status)) return 'rejected'
   if (status === 'umieszczony na liście rezerwowej') return 'reserve'
-  return undefined
 }
 
 function joinName(name: string) {
@@ -126,9 +125,10 @@ const register = 'https://funduszeeuropejskie.gov.pl/raporty-i-analizy-stan-wdra
 const baseline = '/wp-content/uploads/2026/12/525_Umowy_pelna_lista_2026_11_30.xlsx'
 
 export function agreementUrl(html: string): string {
-  const files = [...html.matchAll(/data-url="(\/wp-content\/uploads\/\d{4}\/\d\d\/525_Umowy_pelna_lista_\d{4}_\d\d_\d\d(?:-\d+)?\.xlsx)"/g)]
+  const files = html.matchAll(/data-url="(\/wp-content\/uploads\/\d{4}\/\d\d\/525_Umowy_pelna_lista_\d{4}_\d\d_\d\d(?:-\d+)?\.xlsx)"/g)
   // The index sometimes lags behind the most recently verified workbook.
-  const path = [baseline, ...files.map(match => match[1])].sort().at(-1)!
+  let path = baseline
+  for (const [, file] of files) if (file > path) path = file
   return new URL(path, register).href
 }
 

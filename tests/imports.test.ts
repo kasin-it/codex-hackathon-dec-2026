@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { tempDir } from './temp-dir.ts'
 import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { importSignals, importContacts } from '../src/imports/index.ts'
@@ -36,8 +36,7 @@ test('rejects invalid source details and ambiguous mappings',()=>{
 })
 
 test('Loopster CSV maps to valid WATERFLOW_INPUT and preserves no customer permissions',t=>{
-  const file=join(mkdtempSync(join(tmpdir(),'wf-import-')),'input.json')
-  t.after(()=>rmSync(join(file,'..'),{recursive:true,force:true}))
+  const file=join(tempDir(t),'input.json')
   const output=execFileSync(process.execPath,['src/imports/cli.ts','signals','loopster','src/imports/fixtures/loopster.csv','src/imports/fixtures/loopster.mapping.json'])
   writeFileSync(file,output)
   const data=loadInput(file)

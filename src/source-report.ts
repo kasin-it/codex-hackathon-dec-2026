@@ -36,15 +36,16 @@ export function sourceReport(raw:unknown, today=warsawDay(), interrupted=false) 
   const results=data.signals.slice(offset,offset+d)
   const agreements=data.signals.slice(offset+d,offset+d+s)
   const notices=data.signals.slice(offset+d+s,offset+d+s+i)
-  const extra=data.signals.slice(offset+d+s+i)
+  const extraHosts=data.signals.slice(offset+d+s+i).map(r=>new URL(r.url).hostname)
   const calls=data.calls.slice(data.calls.length-c)
   const eligible=calls.filter(r=>r.deadline>day&&(!r.opens||r.opens<=day))
   const old=[...results,...agreements,...notices].filter(r=>
     ['selected','signed','intent'].includes(r.kind)&&r.at&&!r.expires&&Date.parse(day)-Date.parse(r.at)>90*86_400_000)
   const time=new Intl.DateTimeFormat('pl-PL',{timeZone:'Europe/Warsaw',timeStyle:'medium'}).format(new Date(created))
+  const issues=new Set([...failed,...warnings])
   const status=(key:string,n:number)=>{
     const adapter=key.split('.')[0]
-    if([...failed,...warnings].some(k=>k===adapter||k===key))return n?'Częściowy wynik':'Błąd pobrania'
+    if(issues.has(adapter)||issues.has(key))return n?'Częściowy wynik':'Błąd pobrania'
     if(counts[adapter]===undefined)return 'Brak pomiaru'
     return n?'Pobrano':'Brak wyników'
   }
@@ -79,15 +80,16 @@ export function sourceReport(raw:unknown, today=warsawDay(), interrupted=false) 
     const links=[...new Set(urls)].map((url,index)=>link(name+(urls.length>1?' '+(index+1):''),url))
     lines.push('| '+(links.join(', ')||link(name,base))+' | '+urls.length+' | '+scope+' | '+status('intent.'+key,urls.length)+' |')
   }
-  for(const [feed,name,url,match] of [
-    ['jobs.lukasiewicz','Sieć Łukasiewicz','https://lukasiewicz.gov.pl/kariera/','lukasiewicz.gov.pl'],
-    ['jobs.grantera','Grantera','https://grantera.pl/kariera/','grantera.pl'],
-    ['jobs.system4','4system','https://polska.4system.com/kariera.html','polska.4system.com'],
-    ['jobs.mdotacje','mdotacje','https://mdotacje.pl/kariera/','mdotacje.pl'],
-    ['podcasts.radio','Radio Naukowe','https://radionaukowe.pl/?s=grant','radionaukowe.pl'],
-    ['podcasts.pcss','PCSS Talks','https://www.pcss.pl/podcast/','www.pcss.pl'],
+  for(const [feed,name,url] of [
+    ['jobs.lukasiewicz','Sieć Łukasiewicz','https://lukasiewicz.gov.pl/kariera/'],
+    ['jobs.grantera','Grantera','https://grantera.pl/kariera/'],
+    ['jobs.system4','4system','https://polska.4system.com/kariera.html'],
+    ['jobs.mdotacje','mdotacje','https://mdotacje.pl/kariera/'],
+    ['podcasts.radio','Radio Naukowe','https://radionaukowe.pl/?s=grant'],
+    ['podcasts.pcss','PCSS Talks','https://www.pcss.pl/podcast/'],
   ]){
-    const n=extra.filter(r=>{const host=new URL(r.url).hostname;return host===match||host.endsWith('.'+match)}).length
+    const match=new URL(url).hostname
+    const n=extraHosts.filter(host=>host===match||host.endsWith('.'+match)).length
     const scope=feed==='podcasts.radio'?'Wypowiedzi gości w transkrypcjach':feed==='podcasts.pcss'?'Opisy wydawcy i transkrypcje automatyczne ('+(counts.podcastTranscribed??0)+')':'Oferty pracy dotyczące grantów'
     lines.push('| '+[link(name,url),n,scope,status(feed,n)].join(' | ')+' |')
   }

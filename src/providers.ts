@@ -5,12 +5,13 @@ export async function checkProviders(env:NodeJS.ProcessEnv, request=fetch){
     ['BetterContact',env.BETTERCONTACT_API_KEY,'https://app.bettercontact.rocks/api/v2/account'],
     ['Loopster',env.LOOPSTER_API_KEY,'https://app.loopster.ai/api/v1/tables'],
   ] as const
-  return Promise.all(checks.map(async ([provider,key,url])=>{
-    if(!key?.trim())return {provider,status:'unconfigured'}
+  return Promise.all(checks.map(async ([provider,rawKey,url])=>{
+    const key=rawKey?.trim()
+    if(!key)return {provider,status:'unconfigured'}
     const headers=new Headers({Accept:'application/json'})
     try{
-      if(provider==='BetterContact')headers.set('X-API-Key',key.trim())
-      else headers.set('Authorization','Bearer '+key.trim())
+      if(provider==='BetterContact')headers.set('X-API-Key',key)
+      else headers.set('Authorization','Bearer '+key)
       const res=await request(url,{method:'GET',headers,redirect:'error',signal:AbortSignal.timeout(10000)})
       if(!res.ok)return {provider,status:res.status}
       const data=await res.json()

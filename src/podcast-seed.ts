@@ -12,13 +12,12 @@ if(import.meta.main){
     const state=await localEvidence(recording)
     if(!state)continue
     matched++
-    if(store){
-      const key=cacheKey(recording)
-      const cached=await store.read(key)
-      if(cached?.state.offset===recording.size)continue
-      await store.write(key,state,cached?.etag)
-      saved++
-    }
+    if(!store)continue
+    const key=cacheKey(recording)
+    const cached=await store.read(key)
+    if(cached?.state.offset===recording.size)continue
+    await store.write(key,state,cached?.etag)
+    saved++
   }
   console.log({matched,saved})
 }

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { load } from 'cheerio'
+import { z } from 'zod'
 import { warsawDay } from './pipeline.ts'
 import type { Signal } from './types.ts'
 
@@ -20,8 +21,7 @@ const contact = /@|https?:|\+48|(?:\d[ -]?){9}|wyślij cv|aplikuj|kontakt do/iu
 
 function date(s:string) {
   const d=s.replace(/^(\d\d)\.(\d\d)\.(\d{4})(?: \d\d:\d\d)?$/, '$3-$2-$1').split('T')[0]
-  if(/^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(Date.parse(d))
-    && new Date(d).toISOString().slice(0,10)===d)return d
+  if(z.regexes.date.test(d))return d
 }
 
 function opening(job:Opening,today:string):Signal[] {
@@ -48,13 +48,11 @@ function detail(href:string|undefined,board:'lukasiewicz'|'mdotacje'){
 async function html(url:string){
   const res=await fetch(url,{signal:AbortSignal.timeout(10_000),redirect:'error'})
   if(!res.ok||!res.body)throw Error('Job board HTTP '+res.status)
-  const reader=res.body.getReader(), decoder=new TextDecoder()
+  const decoder=new TextDecoder()
   let text='',size=0
-  for(;;){
-    const {value,done}=await reader.read()
-    if(done)break
+  for await(const value of res.body){
     size+=value.length
-    if(size>2_000_000){await reader.cancel();throw Error('Job board page too large')}
+    if(size>2_000_000)throw Error('Job board page too large')
     text+=decoder.decode(value,{stream:true})
   }
   return load(text+decoder.decode())
@@ -70,7 +68,7 @@ async function scan(board:Board,today:string){
   const cards=$(selector).slice(0,40)
   if(!cards.length)throw Error('Job board layout missing for '+board)
   const jobs:Opening[]=[]
-  for(const node of cards.get()){
+  for(const node of cards){
     const card=$(node)
     if(board==='system4'){
       const section=card.closest('section')
@@ -79,7 +77,7 @@ async function scan(board:Board,today:string){
       // An umbrella post may carry separate duty lists for several roles.
       const nested=section.find('.mbr-article h2,.mbr-article h3').filter((_,h)=>role.test($(h).text()))
       const headings=nested.length?nested:card
-      for(const h of headings.get()){
+      for(const h of headings){
         const block=nested.length?$(h).next('ul'):section
         jobs.push({url:index+'#'+id,org:'4system',title:tidy($(h).text()),
           lines:block.find('li').map((_,x)=>$(x).text()).get()})
@@ -93,11 +91,12 @@ async function scan(board:Board,today:string){
       const a=card.find('.fjo-job-title a').first()
       const url=detail(a.attr('href'),board)
       const expiry=tidy(card.find('.fjo-job-expiry-section .fjo-job-section-content').text())
-      if(!url||(expiry&&!date(expiry)))continue
+      const expires=date(expiry)
+      if(!url||(expiry&&!expires))continue
       const duties=card.find('.fjo-job-responsibilities li,.fjo-job-requirements li')
       const preferred=card.find('.fjo-job-additionals li')
       jobs.push({url,org:tidy(card.find('.fjo-job-institutes .fjo-job-section-content').text()),
-        title:tidy(a.text()),expires:date(expiry),lines:[
+        title:tidy(a.text()),expires,lines:[
           ...duties.map((_,x)=>$(x).text()).get(),
           ...preferred.map((_,x)=>'Mile widziane — '+$(x).text()).get(),
         ]})
@@ -109,7 +108,7 @@ async function scan(board:Board,today:string){
       const post=doc('.mda-career')
       if(tidy(post.find('h1').first().text())!==title)throw Error('Job detail title mismatch')
       const job:Opening={url,title,org:'mdotacje.pl',lines:post.find('li').map((_,x)=>doc(x).text()).get()}
-      for(const script of doc('script[type="application/ld+json"]').get()){
+      for(const script of doc('script[type="application/ld+json"]')){
         const root=JSON.parse(doc(script).text())
         const items=root?.['@graph']??[root]
         if(!Array.isArray(items))continue

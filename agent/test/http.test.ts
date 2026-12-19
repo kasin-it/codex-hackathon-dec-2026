@@ -15,7 +15,9 @@ test('built HTTP channel authenticates session routes and isolates reviewers wit
   const probe=createServer()
   probe.listen(0,'127.0.0.1')
   await once(probe,'listening')
-  const {port}=probe.address() as {port:number}
+  const address=probe.address()
+  assert.ok(address&&typeof address!=='string')
+  const {port}=address
   await new Promise<void>(resolve=>probe.close(()=>resolve()))
   const base='http://127.0.0.1:'+port+'/eve/v1'
   const secret=randomBytes(32).toString('hex')

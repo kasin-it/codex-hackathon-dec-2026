@@ -31,7 +31,7 @@ export function loginForm(error=false){
 function credentials(){
   const hash=process.env.WATERFLOW_DASHBOARD_HASH
   const workspace=process.env.WATERFLOW_WORKSPACE
-  if(!hash||!/^[a-f0-9]{32}\.[a-f0-9]{64}$/.test(hash)||!workspace||!validWorkspace(workspace))return
+  if(!hash||!/^[a-f0-9]{32}\.[a-f0-9]{64}$/.test(hash)||!validWorkspace(workspace))return
   const [salt,digest]=hash.split('.')
   return {workspace,salt,digest}
 }

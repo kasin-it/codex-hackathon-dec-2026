@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { digest, warsawDay } from './pipeline.ts'
+import { normalize } from './normalize.ts'
 import type { Signal } from './types.ts'
 
 const endpoint='https://app.loopster.ai/api/v1/search'
@@ -36,7 +37,7 @@ function jobURL(value:string){
   if(!u||u.protocol!=='https:'||u.port||u.username||u.password||!u.hostname.includes('.')||
     /(?:\.local|\.localhost|\.internal|\.\d+)$/i.test(u.hostname)||value.length>2048)return
   // Preserve common posting identifiers, drop referral and tracking data.
-  for(const key of [...u.searchParams.keys()]){
+  for(const key of new Set(u.searchParams.keys())){
     if(!/^(?:jk|jobId|id|gh_jid|currentJobId)$/i.test(key)||!/^[\w-]{1,128}$/.test(u.searchParams.get(key)!))
       u.searchParams.delete(key)
   }
@@ -45,7 +46,6 @@ function jobURL(value:string){
   return u.href
 }
 
-const normalize=(s:string)=>s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim()
 const personal=/@|https?:|\+48|(?:\d[ -]?){9}|<|>/iu
 
 function parsePosting(record:unknown,today:string,earliest:string):Signal|undefined{
@@ -53,20 +53,22 @@ function parsePosting(record:unknown,today:string,earliest:string):Signal|undefi
   if(!parsed.success)return
   const {id,fields}=parsed.data
   // Loopster's OpenAPI describes fields as an open-ended dictionary.
-  const text=new Map(Object.entries(fields).filter((entry):entry is [string,string]=>typeof entry[1]==='string')
-    .map(([k,v])=>[k.toLowerCase().replace(/[^a-z]/g,''),v.replace(/\s+/gu,' ').trim()]))
+  const text=new Map<string,string>()
+  for(const [k,v] of Object.entries(fields)){
+    if(typeof v==='string')text.set(k.toLowerCase().replace(/[^a-z]/g,''),v.replace(/\s+/gu,' ').trim())
+  }
   const field=(...keys:string[])=>keys.map(k=>text.get(k)).find(Boolean)??''
   const title=field('jobtitle','title')
   const org=field('companyname','company','employername')
   const country=field('jobcountry','country','countrycode')
   const url=jobURL(field('joburl','jobpostingurl','postingurl','url'))
-  const posted=field('postedat','posteddate','dateposted','jobpostedat','jobposteddate','postedon','posted')
-  const at=posted.split(/[T ]/)[0]
-  if(!org||org.length>180||title.length>300||personal.test(org+' '+title)||!url||
-    !roles.some(role=>normalize(title).includes(role))||country&&!/^(PL|Poland|Polska)$/i.test(country)||
-    !z.iso.date().safeParse(at).success||at>today||at<earliest)return
+  if(!org||org.length>180||title.length>300||personal.test(org+' '+title)||!url)return
+  const normalizedTitle=normalize(title)
+  if(country&&!/^(PL|Poland|Polska)$/i.test(country)||!roles.some(role=>normalizedTitle.includes(role)))return
+  const at=field('postedat','posteddate','dateposted','jobpostedat','jobposteddate','postedon','posted').split(/[T ]/)[0]
+  if(!z.regexes.date.test(at)||at>today||at<earliest)return
   const expires=field('expiresat','expires','validuntil','validthrough').split(/[T ]/)[0]
-  if(expires&&(!z.iso.date().safeParse(expires).success||expires<=today))return
+  if(expires&&(!z.regexes.date.test(expires)||expires<=today))return
   // The text filter can match words in any order. Never attribute an AI summary to an employer.
   const evidence='Loopster dopasował opis oferty do filtrów grantowych. Sprawdź w ogłoszeniu, czy obowiązki dotyczą grantów.'
   return {id:'job:loopster:'+digest(id),org,title,url,at,...(expires?{expires}:{}),kind:'context',evidence}
@@ -84,12 +86,10 @@ function distinct(records:unknown[],existing:Signal[],now:Date,days:number){
     return !duplicate
   }
   for(const s of existing)if(s.kind==='context')remember(s)
-  const signals:Signal[]=[]
-  for(const row of records){
+  return records.flatMap(row=>{
     const signal=parsePosting(row,today,earliest)
-    if(signal&&remember(signal))signals.push(signal)
-  }
-  return signals
+    return signal&&remember(signal)?[signal]:[]
+  })
 }
 
 // Exactly one request per scan, never retry a potentially metered result page.

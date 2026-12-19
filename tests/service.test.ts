@@ -1,7 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { tempDir } from './temp-dir.ts'
 import test, { type TestContext } from 'node:test'
 import { z } from 'zod'
 import { agentAction } from '../src/service.ts'
@@ -9,11 +7,11 @@ import { loadBatch, saveBatch } from '../src/storage.ts'
 import { warsawDay } from '../src/pipeline.ts'
 
 function isolate(t:TestContext){
-  const dir=mkdtempSync(join(tmpdir(),'waterflow-service-'))
+  const dir=tempDir(t)
   const env=process.env
   process.env={...env,WATERFLOW_WORKSPACE:'demo',WATERFLOW_DIR:dir,WATERFLOW_STORAGE:'local'}
   for(const name of ['WATERFLOW_DEMO','WATERFLOW_CLIENTS_JSON','VERCEL','VERCEL_ENV']) delete process.env[name]
-  t.after(()=>{process.env=env;rmSync(dir,{recursive:true,force:true})})
+  t.after(()=>{process.env=env})
 }
 const lead=z.looseObject({key:z.string(),revision:z.string(),lane:z.string()})
 const list=z.looseObject({leads:z.array(lead),total:z.number(),nextQuery:z.string().nullable()})

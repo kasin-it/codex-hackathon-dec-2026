@@ -18,11 +18,11 @@ export async function transcribeLocal(root:string,model?:string,run=runWhisper):
   if(!existsSync(dir))return null
   const files=readdirSync(dir,{withFileTypes:true}).filter(f=>f.isFile()&&/^[a-f0-9]{24}\.mp3$/.test(f.name))
   for(const file of files.sort((a,b)=>a.name.localeCompare(b.name))){
-    const path=join(dir,file.name.slice(0,-4))
+    const id=file.name.slice(0,-4)
+    const path=join(dir,id)
     if(existsSync(path+'.txt')||existsSync(path+'.vtt')||!existsSync(path+'.json'))continue
     const metadata=JSON.parse(readFileSync(path+'.json','utf8'))
-    if(metadata.signal?.url!=='https://www.pcss.pl/podcast/'||
-      metadata.signal?.id!=='podcast:'+file.name.slice(0,-4))continue
+    if(metadata.signal?.url!=='https://www.pcss.pl/podcast/'||metadata.signal.id!=='podcast:'+id)continue
     const weights=resolve(model||process.env.WATERFLOW_WHISPER_MODEL||join(root,'models','ggml-base.bin'))
     if(!existsSync(weights))throw Error('Missing local Whisper model. See docs/podcasts.md.')
     if(statSync(path+'.mp3').size>120_000_000)throw Error('Audio exceeds the 120 MB limit')

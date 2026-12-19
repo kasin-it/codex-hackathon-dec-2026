@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readdirSync } from 'node:fs'
+import { tempDir } from './temp-dir.ts'
 import { join } from 'node:path'
 import { radioEpisode, radioLinks, pcssEpisodes, scrapePodcasts } from '../src/podcasts.ts'
 
@@ -49,11 +49,11 @@ test('links and PCSS media are restricted to official hosts and deduplicated',()
 })
 
 test('local archives cache recordings and transcripts, limit downloads and retain signals on failure',async t=>{
-  const dir=mkdtempSync(join(tmpdir(),'podcast-test-'))
+  const dir=tempDir(t)
   const env=process.env
   process.env={...env,WATERFLOW_DIR:dir}
   delete process.env.VERCEL
-  t.after(()=>{process.env=env;rmSync(dir,{recursive:true,force:true})})
+  t.after(()=>{process.env=env})
   const next=talk.replace('30.mp3','31.mp3')
   const downloads:string[]=[]
   t.mock.method(globalThis,'fetch',async(url:string,init:RequestInit)=>{

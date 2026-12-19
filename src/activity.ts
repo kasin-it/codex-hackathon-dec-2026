@@ -1,6 +1,7 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { randomUUID } from 'node:crypto'
+import { writeAtomic } from './atomic-file.ts'
+import { validWorkspace } from './workspace.ts'
 import type { DashboardActivity } from './dashboard/render.ts'
 
 const labels={
@@ -13,7 +14,7 @@ export type Update=(id:keyof typeof labels,state:Stage['state'],count?:number,de
 
 export function cloudConnection(){
   const {WATERFLOW_WORKSPACE:workspace,DATABASE_URL:url,WATERFLOW_STORAGE:mode}=process.env
-  if(!workspace||!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(workspace)||!url||mode!=='cloud')throw Error('Missing cloud configuration')
+  if(!validWorkspace(workspace)||!url||mode!=='cloud')throw Error('Missing cloud configuration')
   return {workspace,url}
 }
 function localPath(root?:string){
@@ -49,9 +50,7 @@ async function persist(doc:DashboardActivity,root?:string){
     mkdirSync(resolve(path,'..'),{recursive:true,mode:0o700})
     const previous=await readActivity(root)
     if(previous&&previous.started>doc.started)return
-    const tmp=path+'.'+randomUUID()
-    writeFileSync(tmp,JSON.stringify(doc),{flag:'wx',mode:0o600})
-    renameSync(tmp,path)
+    writeAtomic(path,JSON.stringify(doc))
   }
 }
 

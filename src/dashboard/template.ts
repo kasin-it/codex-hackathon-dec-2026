@@ -197,7 +197,7 @@ main>*{min-width:0;min-height:0}
 /* Profile and grant filters */
 nav{background:linear-gradient(180deg,#0a131d 0%,#0d1d2c 65%,#102b40);padding:24px 14px;overflow:auto;color:#e3edf4}
 nav h2{font-size:13px;letter-spacing:0;font-weight:500;color:#a7bfd1;margin:24px 14px 10px;padding-top:20px;border-top:1px solid #ffffff21}
-.filter,.profile{width:100%;padding:11px 14px;gap:10px;border-radius:30px;font-size:13px;line-height:1.4;margin-bottom:4px;font-weight:600}
+.filter,.profile{width:100%;padding:11px 14px;border-radius:30px;font-size:13px;line-height:1.4;margin-bottom:4px;font-weight:600}
 .filter .i,.profile .i{color:#9bc1dc}
 .filter:hover,.profile:hover{background:#ffffff10}
 .filter[aria-pressed=true],.profile[aria-pressed=true]{color:var(--night);background:var(--cyan);font-weight:700}
@@ -289,7 +289,7 @@ blockquote{border-left:3px solid var(--cyan);padding-left:12px;font-size:13px;co
   nav{grid-column:1/-1;padding:5px 13px 10px;background:var(--night);overflow:visible}
   nav h2{display:none}
   #lanes,#profiles{display:flex;gap:4px;overflow-x:auto;overscroll-behavior:contain;padding:2px 0}
-  .filter,.profile{width:auto;flex-shrink:0;font-size:13px;padding:8px 11px;margin:0;align-items:center;gap:6px}
+  .filter,.profile{width:auto;flex-shrink:0;padding:8px 11px;margin:0;align-items:center;gap:6px}
   .filter .num{margin-left:3px}
   .filter[data-lane=jobs]{margin-left:10px}
   .profile{background:#ffffff14;max-width:100%}
@@ -300,7 +300,7 @@ blockquote{border-left:3px solid var(--cyan);padding-left:12px;font-size:13px;co
 }
 @media(max-width:760px){
   :root{--gap:17px}
-  header{height:auto;min-height:58px;padding:11px 15px;flex-wrap:wrap;gap:10px}
+  header{position:relative;z-index:3;height:auto;min-height:58px;padding:11px 15px;flex-wrap:wrap}
   .brand svg{height:19px}
   .sync{font-size:12px;gap:8px}
   .sync .inline{flex-direction:column;align-items:flex-start;gap:1px}
@@ -309,7 +309,6 @@ blockquote{border-left:3px solid var(--cyan);padding-left:12px;font-size:13px;co
   .sources summary,.logout{font-size:12px;padding:8px 11px}
   .sources summary .i{width:14px;height:14px}
   .sourceSheet{top:100%;right:12px;padding:16px;max-height:calc(100dvh - 125px)}
-  header{position:relative;z-index:3}
   #banner{font-size:12px;padding:6px 13px}
   main{grid-template-columns:minmax(0,1fr)}
   nav{padding:4px 15px 11px}
@@ -381,7 +380,6 @@ blockquote{border-left:3px solid var(--cyan);padding-left:12px;font-size:13px;co
     </label>
     <div id="lanes"></div>
     <section id="watch"><h2>Obserwowane profile</h2><div id="profiles"></div></section>
-
   </nav>
   <section id="inbox" aria-labelledby="title">
     <div class="tools">
@@ -415,6 +413,7 @@ const $ = id => document.getElementById(id)
 const data = JSON.parse($('waterflow-data').textContent)
 const today = new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Warsaw'}).format(new Date())
 data.stale ||= data.day!==today
+const main = document.querySelector('main')
 let {rows,clients,activity} = data
 let profiles,searchIndex
 const lanes = {
@@ -469,7 +468,7 @@ function icon(name){
 }
 const fmt = n=>n.toLocaleString('pl-PL')
 const date = day=>new Date(day+'T00:00:00Z').toLocaleDateString('pl-PL',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})
-const labels = keys=>keys.map(k=>Object.hasOwn(topics,k)?topics[k]:k).join(', ')
+const labels = (keys,names=topics)=>keys.map(k=>Object.hasOwn(names,k)?names[k]:k).join(', ')
 const urgent = row=>row.signal?.expires || row.call?.deadline
 function belongs(row,id){
   if(id==='zynt')return row.signal?.id.startsWith('zynt:')
@@ -482,7 +481,7 @@ function belongs(row,id){
 }
 function flag(row){
   if(belongs(row,'zynt'))return el('span','flag',icon('monitor'),'Zynt · obserwacja')
-  if(belongs(row,'jobs'))return el('span','flag',icon('jobs'),row.signal.id.startsWith('job:loopster:')?'Loopster · rekrutacja':'Rekrutacja')
+  if(belongs(row,'jobs'))return el('span','flag',icon('jobs'),belongs(row,'loopster')?'Loopster · rekrutacja':'Rekrutacja')
   if(belongs(row,'podcasts'))return el('span','flag',icon('podcasts'),'Podcast')
   return el('span','flag',icon(row.lane),row.lane==='monitor'?'Obserwacja':row.lane==='alert'?'Nowy nabór':kinds[row.signal.kind])
 }
@@ -507,7 +506,17 @@ const processingNames={
   loopsterAvailable:'Loopster · szacowana liczba ofert przed weryfikacją',
   bettercontactEligible:'BetterContact · osoby spełniające kryteria',bettercontactPending:'BetterContact · oczekujące wyniki'
 }
-let warnings=[]
+function showWarnings(offline=false){
+  const banner=$('banner'),warnings=[]
+  if(data.stale)warnings.push('Dane archiwalne. Sprawdź najnowszy skan przed podjęciem decyzji.')
+  if(data.failed.length)warnings.push('Ostrzeżenia ze skanu — '+labels(data.failed,sourceNames)+'.')
+  if(offline){
+    warnings.push('Nie można sprawdzić aktualizacji. Wyświetlam ostatni odczyt.')
+    banner.dataset.offline='1'
+  }else delete banner.dataset.offline
+  banner.hidden=!warnings.length
+  banner.textContent=warnings.join(' ')
+}
 function savedResults(){
   const warn=data.failed.length||data.stale
   $('mode').replaceChildren(icon(warn?'hold':'award'),{live:'Zapisany skan',demo:'Dane demonstracyjne',offline:'Import lokalny'}[data.mode])
@@ -516,11 +525,7 @@ function savedResults(){
   $('stamp').dateTime=data.day
   if(data.mode!=='demo')$('stamp').append(', '+clock(data.created))
   $('fresh').textContent=$('mode').textContent+' '+$('stamp').textContent+(data.mode==='demo'?'':' czasu polskiego')+'.'
-  warnings=[]
-  if(data.stale)warnings.push('Dane archiwalne. Sprawdź najnowszy skan przed podjęciem decyzji.')
-  if(data.failed.length)warnings.push('Ostrzeżenia ze skanu — '+data.failed.map(id=>Object.hasOwn(sourceNames,id)?sourceNames[id]:id).join(', ')+'.')
-  $('banner').hidden=!warnings.length
-  $('banner').textContent=warnings.join(' ')
+  showWarnings()
   $('sources').replaceChildren()
   function counts(names,heading){
     const values=Object.entries(names).filter(([id])=>Number.isFinite(data.counts[id]))
@@ -658,6 +663,9 @@ function nextAction(row){
     default:return 'Poczekaj na aktualną decyzję lub potwierdzenie planu złożenia wniosku.'
   }
 }
+function externalLink(href,label){
+  return Object.assign(el('a','',label,icon('link')),{href,target:'_blank',rel:'noopener noreferrer'})
+}
 function source(record,call){
   const block=el('section','block',el('h3','',call?'Dopasowany nabór':kinds[record.kind]),el('p','subject',record.title))
   const facts=el('div','facts')
@@ -679,16 +687,12 @@ function source(record,call){
     fact(record.kind==='context'?'Termin rekrutacji':'Termin dla partnerów',record.expires&&date(record.expires))
     fact('Nr wniosku',record.applicationId)
   }
-  block.append(facts)
   const evidence=el('blockquote','',record.evidence)
-  block.append(evidence)
+  block.append(facts,evidence)
   try{
     const url=new URL(record.url)
     if(!['https:','http:'].includes(url.protocol)||url.username||url.password)return block
-    const a=el('a','',call?'Sprawdź nabór':'Otwórz źródło',icon('link'))
-    a.href=url.href
-    a.target='_blank'
-    a.rel='noopener noreferrer'
+    const a=externalLink(url.href,call?'Sprawdź nabór':'Otwórz źródło')
     evidence.before(el('div','provenance',el('span','origin',url.hostname.replace(/^www\./,'')),a))
   }catch{}
   return block
@@ -722,11 +726,8 @@ function show(row){
       info.append(el('p','candidate',el('b','','BetterContact · do weryfikacji'),candidate.candidate))
     }
     if(/^https?:\/\//i.test(candidate.url)){
-      const a=el('a','',candidate.url.startsWith('https://radon.nauka.gov.pl/')?'RAD-on · rejestr instytucji':'Kontakt na stronie instytucji',icon('link'))
-      a.href=candidate.url
-      a.target='_blank'
-      a.rel='noopener noreferrer'
-      info.append(a)
+      const label=candidate.url.startsWith('https://radon.nauka.gov.pl/')?'RAD-on · rejestr instytucji':'Kontakt na stronie instytucji'
+      info.append(externalLink(candidate.url,label))
     }
     contacts.append(info)
   }
@@ -780,8 +781,8 @@ function more(){
     b.setAttribute('aria-pressed',String(row===active))
     b.onclick=()=>{
       show(row)
-      if(matchMedia('(max-width:760px)').matches){
-        document.querySelector('main').classList.add('reading')
+      if(smallScreen.matches){
+        main.classList.add('reading')
         $('back').focus()
       }
     }
@@ -792,9 +793,15 @@ function more(){
 }
 const recent=(a,b)=>(b.signal?.at||b.call?.opens||'').localeCompare(a.signal?.at||a.call?.opens||'')
 const deadline=(a,b)=>(urgent(a)||'9999').localeCompare(urgent(b)||'9999')
-const rank=r=>r.lane==='monitor'?5:r.clientId&&r.call?0:r.status==='review'?1:r.lane==='intent'?2:r.call?3:4
+function rank(row){
+  if(row.lane==='monitor')return 5
+  if(row.clientId&&row.call)return 0
+  if(row.status==='review')return 1
+  if(row.lane==='intent')return 2
+  return row.call?3:4
+}
 function render(){
-  document.querySelector('main').classList.remove('reading')
+  main.classList.remove('reading')
   $('views').value=client?.id||lane
   for(const b of $('lanes').querySelectorAll('button'))b.setAttribute('aria-pressed',String(!client&&b.dataset.lane===lane))
   for(const b of $('profiles').children)b.setAttribute('aria-pressed',String(client?.id===b.dataset.client))
@@ -802,8 +809,9 @@ function render(){
   $('profileInfo').hidden=!client
   if(client)$('profileInfo').textContent=[labels(client.audience),client.region,labels(client.topics)].filter(Boolean).join(' · ')
   const q=normalize($('search').value.trim())
+  const changedOnly=$('changed').checked
   filtered=rows.filter(r=>(!client||r.clientId===client.id)&&belongs(r,lane)&&
-    (!$('changed').checked||r.changed)&&searchIndex.get(r).includes(q))
+    (!changedOnly||r.changed)&&searchIndex.get(r).includes(q))
   switch($('sort').value){
     case 'recent':filtered.sort(recent);break
     case 'deadline':filtered.sort((a,b)=>deadline(a,b)||recent(a,b));break
@@ -819,7 +827,7 @@ function render(){
   else empty()
 }
 function back(){
-  document.querySelector('main').classList.remove('reading')
+  main.classList.remove('reading')
   $('results').querySelector('[aria-pressed=true]')?.focus()
 }
 $('back').onclick=back
@@ -836,7 +844,7 @@ $('results').onkeydown=e=>{
   const button=forward?e.target.nextElementSibling:e.target.previousElementSibling
   if(!button)return
   button.focus()
-  if(!matchMedia('(max-width:760px)').matches)button.click()
+  if(!smallScreen.matches)button.click()
 }
 $('search').oninput=render
 $('sort').onchange=render
@@ -845,7 +853,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&sourceMenu.open){
     sourceMenu.open=false
     sourceMenu.querySelector('summary').focus()
-  }else if(e.key==='Escape'&&document.querySelector('main').classList.contains('reading'))back()
+  }else if(e.key==='Escape'&&main.classList.contains('reading'))back()
   if(e.key==='/'&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&e.target!==$('search')&&$('search').offsetWidth){
     e.preventDefault()
     $('search').focus()
@@ -870,7 +878,7 @@ if(data.hosted){
     const next=JSON.parse(text)
     if(!next.hosted||!Array.isArray(next.rows)||!Array.isArray(next.clients))throw Error()
     const selected=active?.key
-    const reading=document.querySelector('main').classList.contains('reading')
+    const reading=main.classList.contains('reading')
     const listTop=$('list').scrollTop,detailTop=$('detail').scrollTop
     const focused=document.activeElement.dataset
     Object.assign(data,next)
@@ -884,7 +892,7 @@ if(data.hosted){
     if(index>=0){
       while(visible<=index)more()
       show(filtered[index])
-      if(reading)document.querySelector('main').classList.add('reading')
+      if(reading)main.classList.add('reading')
       $('list').scrollTop=listTop
       $('detail').scrollTop=detailTop
     }
@@ -916,17 +924,11 @@ if(data.hosted){
       showActivity(current.activity)
       $('checkStatus').dataset.error='false'
       $('checkStatus').textContent='Sprawdzono o '+clock(Date.now(),true)+' czasu polskiego'
-      if($('banner').dataset.offline){
-        delete $('banner').dataset.offline
-        $('banner').hidden=!warnings.length
-        $('banner').textContent=warnings.join(' ')
-      }
+      if($('banner').dataset.offline)showWarnings()
     }catch{
       $('checkStatus').dataset.error='true'
       $('checkStatus').textContent='Brak połączenia. Widoczny jest ostatni znany stan.'
-      $('banner').hidden=false
-      $('banner').dataset.offline='1'
-      $('banner').textContent=[...warnings,'Nie można sprawdzić aktualizacji. Wyświetlam ostatni odczyt.'].join(' ')
+      showWarnings(true)
     }finally{
       busy=false
       $('refresh').setAttribute('aria-busy','false')

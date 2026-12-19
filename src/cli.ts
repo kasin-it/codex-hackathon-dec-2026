@@ -1,38 +1,38 @@
 import { parseEnv } from 'node:util'
+import { writeAtomic } from './atomic-file.ts'
 import { startActivity,readActivity } from './activity.ts'
 import { randomUUID } from 'node:crypto'
-import { mkdirSync, readFileSync, existsSync, renameSync, writeFileSync, rmSync } from 'node:fs'
+import { mkdirSync, readFileSync, existsSync, rmSync } from 'node:fs'
 import { join,resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { buildQueue, digest, inputSchema, warsawDay, type Input, type Lead, type Contact } from './pipeline.ts'
+import { buildQueue, digest, inputSchema, warsawDay, type Lead, type Contact } from './pipeline.ts'
 import { collect, directory, loadInput } from './sources.ts'
 import { deliver, receipt, mailTransport } from './delivery.ts'
 import { findEmail } from './enrich.ts'
 import { writeDashboard } from './dashboard/index.ts'
+import type { Queue } from './dashboard/render.ts'
 
 const [command,arg,flag,approval]=process.argv.slice(2)
 const root=resolve(process.env.WATERFLOW_DIR||'.waterflow')
 const file=join(root,'current.json')
+const demoFile=join(root,'demo.json')
 const latestScan=join(root,'latest-live-run')
 const partial=join(root,'partial.json')
 const config=resolve(process.env.WATERFLOW_INPUT||join(root,'input.json'))
 const json=(data:unknown)=>console.log(JSON.stringify(data,null,2))
-type Batch={
-  mode:'demo'|'live'|'offline',day:string,created:string,configHash:string,data:Input,rows:Lead[],
-  warnings?:string[],contacts?:Contact[],failed:string[],counts:Record<string,number>,scanId?:string,changedKeys?:string[],seenAlerts?:Record<string,string>
+type Batch=Queue & {
+  configHash:string,contacts?:Contact[],scanId?:string,seenAlerts?:Record<string,string>
 }
-function current():Batch{
+function readBatch(path:string):Batch{return JSON.parse(readFileSync(path,'utf8'))}
+function current(){
   if(!existsSync(file))throw Error('Run scan or import first')
-  return JSON.parse(readFileSync(file,'utf8'))
+  return readBatch(file)
 }
 function settings(){return existsSync(config)?loadInput(config):inputSchema.parse({})}
 function totals(rows:Lead[],field:'status'|'lane'){
-  return Object.fromEntries(Object.entries(Object.groupBy(rows,row=>row[field])).map(([k,v])=>[k,v!.length]))
-}
-function replaceFile(path:string,content:string){
-  const temp=path+'.'+process.pid
-  writeFileSync(temp,content,{mode:0o600})
-  renameSync(temp,path)
+  const counts:Record<string,number>={}
+  for(const row of rows)counts[row[field]]=(counts[row[field]]??0)+1
+  return counts
 }
 function refreshDashboard(batch:Batch,outdated=false){
   if(batch.mode==='demo'||!existsSync(join(root,'dashboard.html')))return
@@ -70,11 +70,14 @@ async function runScan(mode:Batch['mode'],activity?:ReturnType<typeof startActiv
   // Invalidate delivery before reading settings or contacting remote sources.
   // Failed and interrupted runs leave the previous queue readable but unsendable.
   const scanId=mode==='live'?randomUUID():undefined
-  if(scanId)replaceFile(latestScan,scanId)
+  if(scanId)writeAtomic(latestScan,scanId)
   const input=mode==='demo'?loadInput('fixtures/demo.json'):settings()
   const day=mode==='demo'?'2026-12-19':warsawDay()
-  const {data,failed,counts,contacts,warnings}=mode==='live'?await collect(input,process.env.WATERFLOW_ARCHIVE_AUDIO!=='0',{update:activity?.update}):{data:input,failed:[],counts:{},contacts:directory(),warnings:[]}
-  if(mode==='live' && process.env.WATERFLOW_ARCHIVE_AUDIO!=='0' && !process.env.VERCEL &&
+  const archive=mode==='live'&&process.env.WATERFLOW_ARCHIVE_AUDIO!=='0'
+  const {data,failed,counts,contacts,warnings}=mode==='live'
+    ?await collect(input,archive,{update:activity?.update})
+    :{data:input,failed:[],counts:{},contacts:directory(),warnings:[]}
+  if(archive && !process.env.VERCEL &&
     (process.env.WATERFLOW_WHISPER_MODEL||existsSync(join(root,'models','ggml-base.bin')))){
     try{
       const {transcribeLocal}=await import('./transcribe-local.ts')
@@ -83,13 +86,12 @@ async function runScan(mode:Batch['mode'],activity?:ReturnType<typeof startActiv
   }
   activity?.update('save','running')
   const rows=buildQueue(data,contacts,day)
-  const target=mode==='demo'?join(root,'demo.json'):file
-  const previous=existsSync(target)?JSON.parse(readFileSync(target,'utf8')) as Batch:undefined
-  const delta=changes(mode,rows,previous)
+  const target=mode==='demo'?demoFile:file
+  const delta=changes(mode,rows,existsSync(target)?readBatch(target):undefined)
   const batch:Batch={mode,day,created:new Date().toISOString(),configHash:digest(input),data,rows,contacts,warnings,failed,counts,scanId,...delta}
   const dest=failed.length?partial:target
   if(scanId&&!isLatest(scanId))throw Error('Superseded by another live scan')
-  replaceFile(dest,JSON.stringify(batch,null,2))
+  writeAtomic(dest,JSON.stringify(batch,null,2))
   if(scanId&&!failed.length)rmSync(partial,{force:true})
   await activity?.finish(!failed.length,rows.length)
   if(!failed.length)refreshDashboard(batch)
@@ -106,10 +108,10 @@ async function main(){
     case 'dashboard':{
       if(arg && arg!=='--demo')throw Error('Use dashboard or dashboard --demo')
       const demo=arg==='--demo'
-      const batch=demo?JSON.parse(readFileSync(join(root,'demo.json'),'utf8')) as Batch:current()
+      const batch=demo?readBatch(demoFile):current()
       const interrupted=batch.mode==='live' && !isLatest(batch.scanId)
       const failed=interrupted && existsSync(partial)
-        ? (JSON.parse(readFileSync(partial,'utf8')) as Batch).failed : batch.failed
+        ? readBatch(partial).failed : batch.failed
       const outdated=interrupted || (!demo && batch.configHash!==digest(settings()))
       return json({dashboard:resolve(writeDashboard(root,{...batch,failed,activity:batch.mode==='live'?await readActivity(root):undefined},outdated)),rows:batch.rows.length})
     }
