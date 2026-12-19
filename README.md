@@ -6,6 +6,14 @@ Waterflow finds organizations preparing or managing grants, records the evidence
 
 Explore the [interactive data flow, stack and SWPS example](docs/Waterflow-data-flow.html). Connect an MCP client with the [Waterflow MCP guide](docs/mcp.md) to browse grant calls, match organizations, inspect evidence and see public contacts from the latest scan. Request an SDR handoff with `sdr_brief` or catch up on changes with `list_sdr_briefs`. The default tools are read-only.
 
+## Business impact
+
+Waterflow has relied on inbound leads. The GTM engine gives the sales team a repeatable way to find **design partners** willing to test Waterflow on a real grant project. It ranks organizations and links each brief to the public records behind it, so a rep can focus on deciding whom to approach and when.
+
+**Take a newly signed grant agreement.** A rep can ask the project coordinator how they collect documents from partners. If that work slows down reporting, the team can offer to map who owes what by the next deadline. Compare the hours spent chasing documents with the previous reporting cycle to see whether the pilot helped.
+
+Track which sources lead to conversations and pilots. The [business impact analysis (in Polish)](docs/impact-biznesowy.md) covers target customers, buying signals and questions for the first conversation.
+
 ## First run
 
 Use Node.js 26 for the whole project. The root CLI also supports Node.js 22.18 or newer. Run from the repository root.
