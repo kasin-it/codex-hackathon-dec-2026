@@ -339,7 +339,12 @@ export const leadJS=String.raw`
     if(row.attempted)conditions.push('Odnotowano próbę kontaktu.')
     if(conditions.length)checks.append(part('div','wf-sub',part('h4','','Warunki kontaktu'),...conditions.map(c=>part('p','',c))))
     const grid=part('div','wf-grid',about,why,details,contact,checks)
-    if(discuss&&guide.question)grid.append(block('Propozycja rozmowy',part('div','wf-sub',part('p','',guide.angle),
+    if(discuss&&!rejected&&row.preparation){
+      const {brief,sources}=row.preparation
+      const context=block('Propozycja rozmowy · GPT-6 Luna',part('p','',brief))
+      for(const item of sources)context.append(part('p','wf-note',link(item.url,item.title),' · '+item.source+' · '+day(item.date)))
+      grid.append(context)
+    }else if(discuss&&guide.question)grid.append(block('Propozycja rozmowy',part('div','wf-sub',part('p','',guide.angle),
       part('p','',part('strong','',guide.question)),
       part('p','','Propozycja pilotażu · 20 minut rozmowy o obecnym procesie i wspólny test Waterflow na jednym projekcie.'))))
 

@@ -4,6 +4,9 @@ import {z} from 'zod'
 import {matchesOrg, normalize as norm, type Organization} from './normalize.ts'
 import type {Contact} from './pipeline.ts'
 import {inspectDirectory} from './directory/check.ts'
+import {offices,officeContacts} from './directory/offices.ts'
+import {civitas,pcss,uwb} from './directory/project-staff.ts'
+import {rankContacts} from './directory/rank.ts'
 
 type Failure = (name:string, error:unknown)=>void
 const api='https://radon.nauka.gov.pl/opendata/polon/institutions'
@@ -109,16 +112,11 @@ async function institutions(orgs:Organization[],deadline:AbortSignal):Promise<Co
 const curated=[
   {org:'INTERMAG sp. z o.o.',nip:'6370112065',contact:'Company office',role:'Siedziba firmy',
     email:'intermag@intermag.pl',phone:'48326455900',url:'https://intermag.pl/kontakt/'},
-  {org:'Innology',contact:'Company office',role:'Biuro firmy',email:'contact@innology.pro',
+  {org:'Innology',nip:'6751639786',contact:'Company office',role:'Biuro firmy',email:'contact@innology.pro',
     phone:'48501014779',url:'https://www.innology.pro/kontakt'},
-  {org:'Poznańskie Centrum Superkomputerowo-Sieciowe',contact:'Agnieszka Stokłosa',role:'Kierownik Działu Obsługi Projektów',
-    email:'',phone:'48618582140',url:'https://www.pcss.pl/kierownictwo/'},
-  {org:'Uniwersytet w Białymstoku',nip:'5422383747',contact:'Monika Kondratiuk-Nierodzińska',
-    role:'Kierownik działu projektów',email:'mkn@uwb.edu.pl',phone:'48857457121',
-    url:'https://uwb.edu.pl/uniwersytet/projekty/kontakt'},
+  {...pcss,contact:'Agnieszka Stokłosa',role:'Kierownik Działu Obsługi Projektów',email:'',phone:'48618582140'},
+  {...uwb,contact:'Monika Kondratiuk-Nierodzińska',role:'Kierownik działu projektów',email:'mkn@uwb.edu.pl',phone:'48857457121'},
 ] satisfies Contact[]
-const civitas={org:'Uniwersytet Civitas',nip:'5252083784',
-  url:'https://civitas.edu.pl/pl/nauka-i-rozwoj/dzial-koordynacji-projektow'}
 
 function curatedContact(row:Contact,html:string):Contact[]{
   const check=inspectDirectory(row,html)
@@ -158,20 +156,21 @@ function projectOffice(html:string):Contact[]{
 export async function enrichContacts(signals:Organization[],onFailure?:Failure):Promise<Contact[]>{
   if(!signals.length)return []
   const deadline=AbortSignal.timeout(18000)
-  const sources=[civitas,...curated].filter(source=>signals.some(s=>matchesOrg(source,s)))
+  const sources=[civitas,...curated,...offices].filter(source=>signals.some(s=>matchesOrg(source,s)))
   const jobs=[institutions(signals,deadline),...sources.map(async source=>{
     const html=await directoryPage(source.url,deadline)
-    const rows='contact' in source?curatedContact(source,html):projectOffice(html)
+    const rows='contact' in source?curatedContact(source,html):
+      source.url===civitas.url?projectOffice(html):officeContacts(source,html)
     if(!rows.length)throw new DirectoryError('no verified entry')
     return rows
   })]
   const results=await Promise.allSettled(jobs)
-  return results.flatMap((result,i)=>{
+  return rankContacts(results.flatMap((result,i)=>{
     if(result.status==='fulfilled')return result.value
     const name=i?new URL(sources[i-1].url).hostname:'radon'
     const error=diagnostic(result.reason)
     if(process.env.VERCEL||!onFailure)console.warn('Directory check failed',name,error.message)
     onFailure?.(name,error)
     return []
-  })
+  }))
 }

@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { requireAccess } from '../../lib/auth.ts'
 
 export default defineTool({
-  description:'Prepare a Polish SDR brief for one lead key with sources, opportunity, public contacts, questions, next step and holds. Internal use only.',
+  description:'Read one Polish SDR brief by lead key, including contacts, opportunity, holds and next step. Optional preparation contains saved GPT-6 Luna analysis and research sources. Verify claims against evidence. No email text or sending.',
   inputSchema:z.strictObject({key:z.string().regex(/^[0-9a-f]{20}$/)}),
   async execute(input,ctx){
     requireAccess(ctx.session.auth.current)

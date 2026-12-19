@@ -20,14 +20,17 @@ function ledger():Pilot{
     async save(_,id,result){log.find(row=>row.operation===digest(id))!.result=result}
   }
 }
-const person:Contact={org:'Example',contact:'Anna Testowa',email:'',role:'Koordynatorka projektów',
-  phone:'48123456789',url:'https://civitas.edu.pl/office'}
+const person:Contact={org:'Uniwersytet Civitas',contact:'Anna Testowa',email:'',role:'Koordynatorka projektów',
+  phone:'48123456789',url:'https://civitas.edu.pl/pl/nauka-i-rozwoj/dzial-koordynacji-projektow'}
 
 test('only named project staff qualify, with organization opt-outs and existing email respected',()=>{
-  const excluded=profile.parse({id:'person',org:'EXAMPLE',permission:'opted-out'})
+  const excluded=profile.parse({id:'person',org:'UNIWERSYTET CIVITAS',permission:'opted-out'})
   assert.equal(eligibleContacts([person],[excluded]).length,0)
   assert.equal(eligibleContacts([person],[{...excluded,permission:'unknown',email:'anna@example.org',contact:person.contact}]).length,0)
-  assert.equal(eligibleContacts([person,person,{...person,email:'public@example.org'},{...person,role:'Rekruter'},
+  assert.equal(eligibleContacts([person,{...person,email:'public@example.org'}],[]).length,0)
+  assert.equal(eligibleContacts([{...person,org:'Different company'},{...person,nip:'1111111111'},
+    {...person,url:'https://civitas.edu.pl/office'},{...person,url:'https://:invalid'},{...person,contact:'Biuro Projektów'}],[]).length,0)
+  assert.equal(eligibleContacts([person,person,{...person,role:'Rekruter'},
     {...person,url:'https://civitas.edu.pl.bad.org/staff'},{...person,contact:'Biuro'}],[]).length,1)
 })
 

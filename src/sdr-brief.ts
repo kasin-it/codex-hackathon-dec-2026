@@ -1,5 +1,6 @@
 import type { organizationRows } from './dashboard/organizations.ts'
 import type { Contact, Lead } from './pipeline.ts'
+import {rankContacts} from './directory/rank.ts'
 
 type Entries = ReturnType<typeof organizationRows>
 
@@ -74,8 +75,7 @@ function directory(entries:Entries){
     const id=JSON.stringify([c.contact,c.role,c.email,c.phone,c.url])
     if(!unique.has(id)||c.candidate)unique.set(id,c)
   }
-  const general=(c:Contact)=>Number(/^(?:kontakt instytucji|company office|biuro firmy|sekretariat|centrala|biuro)$/iu.test(c.contact)||!c.contact)
-  return [...unique.values()].sort((a,b)=>general(a)-general(b)).slice(0,3).map(c=>({
+  return rankContacts([...unique.values()]).slice(0,3).map(c=>({
     contact:c.contact,role:c.role,url:c.url,email:c.email||undefined,phone:c.phone||undefined,
     candidate:c.candidate&&c.provider==='BetterContact'?
       {email:c.candidate,provider:c.provider,status:'Niezweryfikowany adres służbowy'}:undefined

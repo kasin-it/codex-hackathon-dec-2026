@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { requireAccess } from '../../lib/auth.ts'
 
 export default defineTool({
-  description: 'Review one saved Polish draft. Use the exact key and revision from inspect_lead. Approval permits this preview only. Never sends.',
+  description: 'Reviewer preview of one Polish draft, preferring the saved GPT-6 Luna version when available. Use the current key and revision from inspect_lead. Approval covers this preview only. Never sends.',
   approval: always(),
   inputSchema: z.strictObject({
     key: z.string().regex(/^[0-9a-f]{20}$/),

@@ -1,5 +1,6 @@
 import { organizationRows, organizationProfile } from './dashboard/organizations.ts'
 import { sdrBrief } from './sdr-brief.ts'
+import { briefPreparation, currentPreparations, preparationSchema, type Entries } from './preparation.ts'
 import { briefFilters, lastChanges, listBriefs, recordChanges } from './sdr-queue.ts'
 import { readActivity, startActivity } from './activity.ts'
 import { z } from 'zod'
@@ -24,6 +25,7 @@ const snapshot = inputSchema.pick({ signals:true, calls:true }).required().exten
   contacts:z.array(z.object({org:z.string(),nip:z.string().optional(),contact:z.string(),role:z.string(),
     email:z.string(),phone:z.string(),candidate:z.email().optional(),provider:z.literal('BetterContact').optional(),url:z.url({protocol:/^https?$/})})).default([]),
   warnings:z.array(z.string()).default([]),
+  preparations:z.array(preparationSchema).max(100).optional(),
   changedKeys:z.array(key).default([]),
   lastChanges:lastChanges.optional(),
 })
@@ -32,6 +34,30 @@ type Action = keyof typeof requests
 type Args = { key?:string, query?:string, revision?:string } & z.infer<typeof briefFilters>
 type Snapshot = z.infer<typeof snapshot>
 const limit = 8
+
+async function prepareBatch(entries:Entries,batch:Snapshot,last:Snapshot|undefined,scheduled:boolean,
+  update:ReturnType<typeof startActivity>['update']){
+  const enabled=process.env.WATERFLOW_STORAGE==='cloud'&&process.env.WATERFLOW_PILOT_ENABLED==='1'&&
+    process.env.WATERFLOW_SDR_ENABLED!=='0'&&(scheduled||process.env.WATERFLOW_SDR_ENABLED==='1')
+  if(!enabled&&!last?.preparations?.length&&!last?.counts.sdrAttempts)return
+  update('sdr','running')
+  try{
+    const {readReviews}=await import('./dashboard/reviews.ts')
+    const {prepareSdr}=await import('./prepare-sdr.ts')
+    const reviews=await readReviews()
+    const {preparations,counts}=await prepareSdr({entries,day:batch.day,previous:last,enabled,reviews})
+    batch.preparations=preparations
+    Object.assign(batch.counts,counts)
+    if(counts.sdrFailed)batch.warnings.push('sdr.gateway')
+    if(counts.sdrResearchPartial)batch.warnings.push('sdr.research')
+    update('sdr',counts.sdrFailed||counts.sdrResearchPartial?'warning':'complete',preparations.length,
+      'Nowe szkice Luny · '+counts.sdrGenerated+' · źródła kontekstowe · '+counts.sdrSources)
+  }catch{
+    // Missing enrichment must never replace a good grant scan with an error.
+    batch.warnings.push('sdr')
+    update('sdr','warning')
+  }
+}
 
 function serverClients() {
   const clients = inputSchema.parse({clients:JSON.parse(process.env.WATERFLOW_CLIENTS_JSON ?? '[]')}).clients
@@ -49,7 +75,7 @@ export async function dashboardQueue():Promise<Queue|null>{
   if(stored===null)return null
   const batch=snapshot.parse(stored)
   return {mode:'live',day:batch.day,created:batch.created,counts:batch.counts,activity:await readActivity(),
-    failed:batch.warnings,changedKeys:batch.changedKeys,...queue(batch,serverClients(),warsawDay())}
+    failed:batch.warnings,changedKeys:batch.changedKeys,preparations:batch.preparations,...queue(batch,serverClients(),warsawDay())}
 }
 
 export async function readQueue(demo:boolean):Promise<Queue|null>{
@@ -155,20 +181,22 @@ export async function agentAction(action:Action,args:Args,scheduled=false):Promi
     // Recheck permissions on every read. Candidate addresses stay separate from client profiles.
     const entries=organizationRows(queue(batch,clients,today).rows,clients)
     if(action==='organization')return {...info,...organizationProfile(entries,args.query!.trim(),args.page)}
-    if(action==='brief')return {...info,...sdrBrief(entries,args.key!,today,info.stale)}
+    const prepared=currentPreparations(entries,info.stale?undefined:batch.preparations,today)
+    if(action==='brief')return {...info,...sdrBrief(entries,args.key!,today,info.stale),preparation:briefPreparation(prepared.get(args.key!))}
     if(action==='briefs'){
       if(demo)batch.changedKeys=entries.map(e=>e.row.key)
-      return {...info,...listBriefs(entries,batch,today,args)}
+      return {...info,...listBriefs(entries,batch,today,args,prepared)}
     }
     const rows=entries.map(e=>e.row)
     if(action==='scan'){
       stage='snapshot saving'
       if(activity){
-        activity.update('save','running')
         const previous=await loadBatch()
         const last=previous===null?undefined:snapshot.parse(previous)
         const prior=last&&{...last,rows:queue(last,clients,last.day).rows}
         Object.assign(batch,recordChanges(rows,batch.day,prior))
+        if(!info.stale)await prepareBatch(entries,batch,last,scheduled,activity.update)
+        activity.update('save','running')
         await saveBatch(batch)
         await activity.finish(true,rows.length)
       }
@@ -182,8 +210,10 @@ export async function agentAction(action:Action,args:Args,scheduled=false):Promi
     if(action==='show')return {...info,...inspect(row)}
     if(info.stale||args.revision!==row.revision)
       return {...info,error:'Stale or changed evidence. Refresh the scan and review the current revision.'}
-    if(!row.draft)return {...info,...brief(row),reasons:row.reasons,error:'Draft unavailable for this lead.'}
-    return {...info,...brief(row),reasons:row.reasons,previewOnly:true,draft:row.draft}
+    const generated=prepared.get(row.key)
+    const draft=generated?.draft??row.draft
+    if(!draft)return {...info,...brief(row),reasons:row.reasons,error:'Draft unavailable for this lead.'}
+    return {...info,...brief(row),reasons:row.reasons,previewOnly:true,sendAllowed:false,model:generated?.model,draft}
   } catch {
     await activity?.finish(false)
     // Database URLs, private blob paths, client records and raw validation errors

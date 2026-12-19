@@ -252,7 +252,12 @@ export const vendorJS=String.raw`
       offices.length||issues.includes('contacts')?'warn':status('offices',c.officeContacts),[
       ['Civitas','https://civitas.edu.pl/pl/nauka-i-rozwoj/dzial-koordynacji-projektow'],
       ['PCSS','https://www.pcss.pl/kierownictwo/'],['Uniwersytet w Białymstoku','https://uwb.edu.pl/uniwersytet/projekty/kontakt'],
-      ['INTERMAG','https://intermag.pl/kontakt/'],['Innology','https://www.innology.pro/kontakt']
+      ['INTERMAG','https://intermag.pl/kontakt/'],['Innology','https://www.innology.pro/kontakt'],
+      ['Politechnika Warszawska','https://cop.pw.edu.pl/COP/Kontakt'],
+      ['Politechnika Gdańska','https://pg.edu.pl/czp/kontakt'],
+      ['Uniwersytet Warszawski','https://bob.uw.edu.pl/kontakt/'],
+      ['mdotacje.pl','https://mdotacje.pl/o-nas/'],['Innology · zespół','https://www.innology.pro/zespol'],
+      ['Grantera','https://grantera.pl/kontakt/']
     ].map(([label,url])=>[label,offices.includes(new URL(url).hostname)?'Brak odczytu':undefined,url]))
     card('bettercontact','BetterContact','Adresy służbowe do weryfikacji',
       c.bettercontact===undefined?'Brak pomiaru':fmt(c.bettercontact)+' / '+fmt(c.bettercontactEligible),
@@ -286,9 +291,11 @@ export const vendorJS=String.raw`
       ['Liczba fragmentów dotyczy bieżącego skanu. Gotowe transkrypcje mogą pochodzić z archiwum.'],
       ['Transkrypcja lokalna na żądanie · whisper.cpp']
     ])
-    card('media','Media organizacji','Podcasty i nagrania wideo','Wyszukiwanie',
-      'Apple Podcasts, Radio Naukowe, YouTube i Wikidata.','manual',[
-      ['Agent szuka materiałów o wskazanej organizacji. Te wyniki nie zwiększają liczników skanu.'],
+    card('media','Media organizacji','Aktualności, podcasty i wideo',
+      c.sdrResearch===undefined?'Wyszukiwanie':metric(c.sdrResearch,'organizacja','organizacji','organizacje'),
+      'Aktualności i podcasty dla wybranych leadów. Wideo na żądanie.',c.sdrResearch?'done':'manual',[
+      ['Dodatkowe źródła w zapisanych briefach',fmt(c.sdrSources)],
+      ['Niepełne wyszukiwania w tym skanie',fmt(c.sdrResearchPartial)],
       ['Apple Podcasts',undefined,'https://podcasts.apple.com/pl/'],['Radio Naukowe',undefined,'https://radionaukowe.pl/'],
       ['YouTube',undefined,'https://www.youtube.com/'],['Wikidata',undefined,'https://www.wikidata.org/']
     ])
@@ -299,7 +306,9 @@ export const vendorJS=String.raw`
       ['Czas ostatniego zapisu nie potwierdza sposobu uruchomienia skanu.']
     ])
     card('agent','Eve i MCP','Agent Waterflow','OpenAI GPT-6 Luna',
-      'Przegląd leadów, analiza i briefy SDR.','manual',[
+      c.sdrPrepared===undefined?'Przegląd leadów, analiza i briefy SDR.':'Briefy ze szkicem · '+fmt(c.sdrPrepared),
+      c.sdrPrepared?'done':'manual',[
+      ['Nowe szkice Luny w skanie',fmt(c.sdrGenerated)],['Nieudane próby w skanie',fmt(c.sdrFailed)],
       ['Eve korzysta z modelu OpenAI przez Vercel AI Gateway.'],
       ['Lokalny serwer MCP udostępnia narzędzia agentom bez otwierania dashboardu.']
     ])

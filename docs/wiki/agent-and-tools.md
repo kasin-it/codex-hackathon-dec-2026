@@ -36,6 +36,17 @@ On 19 December 2026 the team added [two SDR tools](https://github.com/kasin-it/c
 
 Vercel Schedules reported an active `eve.watchlist` schedule at 08.00 Europe/Warsaw on weekdays. The first four executions on 19 December were manual invocations. The next scheduled occurrence was Monday 21 December 2026. A scan updates the queue without initiating a conversation or sending email.
 
+### Review leads without the dashboard
+
+The [Eve agent](../../agent/agent/agent.ts) and [MCP server](../../src/mcp/server.ts) read the same saved briefs. An SDR can ask either agent “Pokaż leady z analizą Luny. Dla pierwszego podaj dowody, kontakt z podanym źródłem, blokady i kolejny krok.”
+
+1. Call `pipeline_status` and check the workspace mode and scan date. Label demo data and flag stale results.
+2. Call `list_sdr_briefs` with `{"scope":"all","preparedOnly":true}`. Pass `nextPage` as `page` for the next five results. Use `{}` instead for the latest changes including leads without Luna analysis.
+3. Pass the selected `briefs[i].key` to `sdr_brief`. Check the optional `preparation.brief` against the original signal, grant call and `preparation.sources`. Cite the source URL and publication date. `preparedAt` dates the analysis. Use `organization_profile` with `query` set to `organization.orgKey` for the wider history.
+4. Report the contact's role, source and any holds. A work address alone never establishes permission to email. Both brief tools omit the draft.
+
+Only preview a draft when the user explicitly asks. In Eve, call `inspect_lead` and pass its current `key` and `revision` to `review_draft`. This requires a reviewer and approval for that preview. In MCP, a reviewer uses `lead_evidence` followed by `preview_draft` with the same two fields on a server configured with `--reviewer`. The preview prefers saved Luna copy when available. If blocked, report the reason and stop. Neither path sends email.
+
 ## Dashboard and SDR decisions
 
 On 19 December 2026 the team adopted the supplied Polish dashboard. Its workflow cards and table count pending signals from the saved scan. The provider section also reports raw volumes before deduplication, including limits, warnings and integrations that returned no matches. A contact may appear on several signals. The refresh button reads saved data and does not spend provider credits.
@@ -45,6 +56,12 @@ An SDR can accept, reject or restore a signal. [Neon](../../src/storage/005_revi
 Approving a signal never sends a message. The separate scheduled mail path requires an exact key, revision and Warsaw day in WATERFLOW_APPROVED_SEND, documented permission, verified role, a fresh clean scan and an unused delivery reservation. It remains disabled. The Resend simulator accepted one synthetic message. The inbound webhook remains unconfigured and has only been exercised with isolated fixtures.
 
 ## Navigation, previews and releases
+
+The [SDR preparation step](../../src/prepare-sdr.ts) runs after successful collection in scheduled cloud pilot scans. Leave `WATERFLOW_SDR_ENABLED` unset for this default, set it to `0` to pause new preparation, or `1` to include manual cloud scans. Each successful snapshot carries the attempt counter for the Warsaw day. The scanner allocates up to five attempts across sequential runs, one per organization. Avoid overlapping scans because this counter is not a transactional billing limit. Public research is limited to the [verified organization list](../../src/org-research.ts). Other leads use matching evidence already in the scan.
+
+The [Luna adapter](../../src/luna-sdr.ts) sends only categorical facts to AI Gateway. The model chooses an offer and question. Local code adds dates and approved public references. Unchanged evidence can reuse the result for up to seven days. A stale snapshot, changed evidence, opt-out or identity conflict hides it. Inference failures leave the original template available where permitted. Opening a page, polling or reading a brief never invokes the model. In **Szkice maili**, select **GPT-6 Luna** to inspect saved results. The generated text is separate from the delivery queue.
+
+See the [production source audit](scan-health.md) for the initial coverage and evidence of scheduled execution.
 
 On 19 December 2026 the owner requested separate dashboard pages, automatic polling and email previews without delivery. The hosted dashboard and trusted cloud mirror show the draft from the pipeline where available. Other supported signals can show suggested copy that never enters the delivery queue. The standalone export excludes these messages. The SDR guide uses a current signal from the queue.
 

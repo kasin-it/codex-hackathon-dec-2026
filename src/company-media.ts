@@ -8,7 +8,7 @@ export type MediaItem={
   relation:'guest_bio'|'publisher_name'|'channel'|'mention',
   personMentioned:boolean, fundingMention:boolean,
 }
-type Query={organization:string,person?:string,domain?:string}
+type Query={organization:string,person?:string,domain?:string,signal?:AbortSignal}
 type Result={items:MediaItem[],warnings:string[]}
 const funding=/\b(?:grant\p{L}*|dofinansowan\p{L}*|dotacj\p{L}*|NCN|NCBR|FENG|FERS|Erasmus|Horizon Europe|Horyzont Europa|fundusz\p{L}* (?:UE|Europejsk\p{L}*))\b/iu
 const tidy=(t:string)=>t.replace(/\s+/gu,' ').trim()
@@ -29,7 +29,7 @@ function excerpt(text:string,near?:RegExp){
 
 // Requests are constructed only for fixed provider hosts. Neither sender domains,
 // personal names, feed URLs nor untrusted audio enclosures are fetched.
-async function read(url:string,signal:AbortSignal){
+export async function readPublicFeed(url:string,signal:AbortSignal){
   const res=await fetch(url,{signal,redirect:'error',headers:{'user-agent':'Waterflow/1.0 (https://waterflow.app/)'}})
   const max=1_000_000
   if(!res.ok||!res.body||Number(res.headers.get('content-length'))>max){
@@ -62,7 +62,7 @@ type Target=NonNullable<ReturnType<typeof target>>
 
 async function apple(q:Target,signal:AbortSignal){
   const params=new URLSearchParams({term:q.name,media:'podcast',entity:'podcastEpisode',country:'pl',limit:'20'})
-  const json=JSON.parse(await read('https://itunes.apple.com/search?'+params,signal))
+  const json=JSON.parse(await readPublicFeed('https://itunes.apple.com/search?'+params,signal))
   if(!Array.isArray(json.results))throw Error('Podcast search unavailable')
   const items:MediaItem[]=[]
   for(const entry of json.results.slice(0,20)){
@@ -105,9 +105,9 @@ function radioItem(html:string,url:string,q:Target):MediaItem|undefined{
 }
 
 async function radio(q:Target,signal:AbortSignal,warnings:string[]){
-  const search=await read('https://radionaukowe.pl/?'+new URLSearchParams({s:q.term}),signal)
+  const search=await readPublicFeed('https://radionaukowe.pl/?'+new URLSearchParams({s:q.term}),signal)
   const urls=radioLinks(search).slice(0,2)
-  const pages=await Promise.allSettled(urls.map(async url=>radioItem(await read(url,signal),url,q)))
+  const pages=await Promise.allSettled(urls.map(async url=>radioItem(await readPublicFeed(url,signal),url,q)))
   if(pages.some(x=>x.status==='rejected'))warnings.push('Radio Naukowe · niepełny odczyt')
   return pages.flatMap(x=>x.status==='fulfilled'&&x.value?[x.value]:[])
 }
@@ -116,11 +116,11 @@ const wiki='https://www.wikidata.org/w/api.php?'
 async function channel(q:Target,signal:AbortSignal){
   if(!q.domain||!z.regexes.domain.test(q.domain))return
   const search=new URLSearchParams({action:'wbsearchentities',language:'pl',limit:'2',format:'json',search:q.name})
-  const results=JSON.parse(await read(wiki+search,signal))
+  const results=JSON.parse(await readPublicFeed(wiki+search,signal))
   const ids:string[]=results.search.map((e:{id:string})=>e.id).filter((id:string)=>/^Q\d+$/.test(id)).slice(0,2)
   if(!ids.length)return
   const props=new URLSearchParams({action:'wbgetentities',props:'claims',format:'json',ids:ids.join('|')})
-  const entities=JSON.parse(await read(wiki+props,signal)).entities
+  const entities=JSON.parse(await readPublicFeed(wiki+props,signal)).entities
   for(const id of ids){
     const claims=entities[id]?.claims
     const values=(prop:string):string[]=>(claims?.[prop]??[]).filter((x:{rank:string})=>x.rank!=='deprecated')
@@ -134,7 +134,7 @@ async function channel(q:Target,signal:AbortSignal){
 async function videos(q:Target,signal:AbortSignal){
   const account=await channel(q,signal)
   if(!account)return []
-  const $=load(await read('https://www.youtube.com/feeds/videos.xml?channel_id='+account,signal),{xmlMode:true})
+  const $=load(await readPublicFeed('https://www.youtube.com/feeds/videos.xml?channel_id='+account,signal),{xmlMode:true})
   const publisher=clean($('feed>title').text())
   if(!q.mentions(publisher))return []
   const items:MediaItem[]=[]
@@ -154,7 +154,8 @@ export async function searchCompanyMedia(input:Query):Promise<Result>{
   const q=target(input)
   if(!q)return {items:[],warnings:['Brak poprawnej publicznej nazwy organizacji']}
   const warnings:string[]=[]
-  const signal=AbortSignal.timeout(8000)
+  const timeout=AbortSignal.timeout(8000)
+  const signal=input.signal?AbortSignal.any([input.signal,timeout]):timeout
   const sources=['Apple Podcasts','Radio Naukowe','Wikidata / YouTube']
   const feeds=await Promise.allSettled([apple(q,signal),radio(q,signal,warnings),videos(q,signal)])
   const score=(m:MediaItem)=>Number(m.fundingMention)*4+Number(m.personMentioned)*2+Number(m.relation==='guest_bio')

@@ -3,6 +3,8 @@ import { digest,profile,type Contact,type Profile } from './pipeline.ts'
 import { findEmail } from './enrich.ts'
 import { normalize } from './normalize.ts'
 import { remaining, type Pilot } from './pilot.ts'
+import { civitas,pcss,uwb } from './directory/project-staff.ts'
+import { isNamedStaff,rankContacts } from './directory/rank.ts'
 
 const receipt=z.object({requestId:z.string().min(1),status:z.string(),candidate:z.email().nullable()})
 
@@ -10,14 +12,17 @@ const receipt=z.object({requestId:z.string().min(1),status:z.string(),candidate:
 // imported client records, registry mailboxes, recruiters or podcast speakers.
 export function eligibleContacts(rows:Contact[],clients:Profile[]){
   const seen=new Set<string>()
-  return rows.flatMap(row=>{
-    if(row.email||!row.phone||!row.url.startsWith('https://')||!/^\p{Lu}[\p{L}-]+ \p{Lu}[\p{L}-]+$/u.test(row.contact)||
-      !/projekt/iu.test(row.role)||/rekrut|recruit|biuro|office/i.test(row.role))return []
-    const domain=new URL(row.url).hostname.replace(/^www\./,'')
-    if(!['civitas.edu.pl','pcss.pl','uwb.edu.pl'].includes(domain))return []
+  return rankContacts(rows).flatMap(row=>{
+    if(row.email||!/^48[1-9]\d{8}$/.test(row.phone)||!isNamedStaff(row.contact)||row.contact.split(' ').length!==2||
+      !/^(?:kierownik|koordynator(?:ka)?|specjalist(?:a|ka)) .*projekt/iu.test(row.role)||/rekrut|recruit|biuro|office/i.test(row.role))return []
+    const source=[civitas,pcss,uwb].find(s=>s.url===row.url)
+    if(!source||normalize(source.org)!==normalize(row.org)||row.nip&&(!('nip' in source)||row.nip!==source.nip))return []
+    const domain=new URL(source.url).hostname.replace(/^www\./,'')
     const org=normalize(row.org), name=normalize(row.contact)
-    const same=clients.filter(p=>normalize(p.org)===org||(p.nip&&p.nip===row.nip))
-    if(same.some(p=>p.permission==='opted-out'||(p.email&&p.contact&&normalize(p.contact)===name)))return []
+    const nip='nip' in source?source.nip:undefined
+    const same=clients.filter(p=>normalize(p.org)===org||(p.nip&&p.nip===nip))
+    if(same.some(p=>p.permission==='opted-out'||(p.nip&&nip&&p.nip!==nip)||(p.email&&p.contact&&normalize(p.contact)===name)))return []
+    if(rows.some(c=>c.email&&normalize(c.contact)===name&&normalize(c.org)===org))return []
     const id=digest([domain,name])
     if(seen.has(id))return []
     seen.add(id)

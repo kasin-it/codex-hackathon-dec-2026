@@ -1,4 +1,6 @@
 import { previewMail } from './mail-copy.ts'
+import { briefPreparation, currentPreparations, type Preparation } from '../preparation.ts'
+import { rankContacts } from '../directory/rank.ts'
 import { scenarioOf } from '../sdr-brief.ts'
 import { organizationRows } from './organizations.ts'
 import { scoreLeads } from './scoring.ts'
@@ -18,6 +20,7 @@ export type Queue = {
   mode: 'demo'|'live'|'offline', day:string, created:string, failed:string[],
   counts:Record<string,number>, rows:Lead[], data:Input, changedKeys?:string[], warnings?:string[],
   activity?:DashboardActivity
+  preparations?:Preparation[]
 }
 
 export function dashboardActivity(activity?:DashboardActivity) {
@@ -33,22 +36,26 @@ export function dashboardData(batch:Queue, outdated:boolean, attempted?:(row:Lea
   const handles=new Map(batch.data.clients.map((p,i)=>[p.id,'profile-'+i]))
   const changed=new Set(batch.changedKeys)
   const entries=organizationRows(batch.rows,batch.data.clients)
+  const stale=outdated||batch.day!==warsawDay()
+  const generated=currentPreparations(entries,includePreviews&&!stale?batch.preparations:undefined,batch.day)
   const scores=scoreLeads(entries,batch.day)
   return {
     config:vendorConfig(batch.mode), feeds:vendorCounts(batch),
     mode:batch.mode, day:batch.day, created:batch.created, activity:dashboardActivity(batch.activity),
-    stale:outdated || batch.day!==warsawDay(), failed:[...batch.failed,...(batch.warnings??[])], counts:batch.counts,
+    stale, failed:[...batch.failed,...(batch.warnings??[])], counts:batch.counts,
     clients:batch.data.clients.filter(p=>p.permission!=='opted-out').map(p=>({
       id:handles.get(p.id), org:p.org, nip:p.nip, pilot:!!p.pilot, alerts:p.alerts,
       topics:p.topics, audience:p.audience, region:p.region,
     })),
     rows:entries.map(({row,orgKey,nip,ambiguous,contacts,client})=>{
       const {key,lane,org,signal,call,matchedTopics,action,status,reasons}=row
+      const prepared=generated.get(key)
       return {key,revision:row.revision,scenario:scenarioOf(row),lane,org,orgKey,nip,ambiguous,signal,call,matchedTopics,action,status,reasons,
         score:scores.get(key),
-        mail:includePreviews&&!ambiguous?previewMail(row)??undefined:undefined,
+        preparation:briefPreparation(prepared),
+        mail:includePreviews&&!ambiguous?prepared?.draft??previewMail(row)??undefined:undefined,
         clientId:client && handles.get(client.id), changed:changed.has(key),
-        attempted:attempted?.(row)??false, contacts}
+        attempted:attempted?.(row)??false, contacts:rankContacts(contacts)}
     })
   }
 }
