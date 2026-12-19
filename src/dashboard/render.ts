@@ -1,3 +1,4 @@
+import { organizationRows } from './organizations.ts'
 import { template } from './template.ts'
 import { warsawDay, type Input, type Lead } from '../pipeline.ts'
 
@@ -30,15 +31,15 @@ export function dashboardData(batch:Queue, outdated:boolean, attempted?:(row:Lea
   return {
     mode:batch.mode, day:batch.day, created:batch.created, activity:dashboardActivity(batch.activity),
     stale:outdated || batch.day!==warsawDay(), failed:[...batch.failed,...(batch.warnings??[])], counts:batch.counts,
-    clients:batch.data.clients.map(p=>({
-      id:handles.get(p.id), org:p.org, pilot:!!p.pilot, alerts:p.alerts,
+    clients:batch.data.clients.filter(p=>p.permission!=='opted-out').map(p=>({
+      id:handles.get(p.id), org:p.org, nip:p.nip, pilot:!!p.pilot, alerts:p.alerts,
       topics:p.topics, audience:p.audience, region:p.region,
     })),
-    rows:batch.rows.map(row=>{
+    rows:organizationRows(batch.rows,batch.data.clients).map(({row,orgKey,nip,ambiguous,contacts,client})=>{
       const {key,lane,org,signal,call,matchedTopics,action,status,reasons}=row
-      return {key,lane,org,signal,call,matchedTopics,action,status,reasons,
-        clientId:row.client && handles.get(row.client.id), changed:changed.has(key),
-        attempted:attempted?.(row)??false, contacts:reasons.includes('opt-out')?[]:row.directory}
+      return {key,lane,org,orgKey,nip,ambiguous,signal,call,matchedTopics,action,status,reasons,
+        clientId:client && handles.get(client.id), changed:changed.has(key),
+        attempted:attempted?.(row)??false, contacts}
     })
   }
 }

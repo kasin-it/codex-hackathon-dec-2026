@@ -1,3 +1,4 @@
+import { organizationRows, organizationProfile } from './dashboard/organizations.ts'
 import { readActivity, startActivity } from './activity.ts'
 import { z } from 'zod'
 import fixture from '../fixtures/demo.json' with { type: 'json' }
@@ -8,6 +9,7 @@ import type { Queue } from './dashboard/render.ts'
 const key = z.string().regex(/^[0-9a-f]{20}$/)
 const requests = {
   scan: z.strictObject({}),
+  organization: z.strictObject({query:z.string().trim().min(1).max(240),page:z.int().min(1).max(100000).optional()}),
   list: z.strictObject({ query: z.string().trim().max(160).optional() }),
   show: z.strictObject({ key }),
   draft: z.strictObject({ key, revision: key }),
@@ -22,7 +24,7 @@ const snapshot = inputSchema.pick({ signals:true, calls:true }).required().exten
 })
 
 type Action = keyof typeof requests
-type Args = { key?:string, query?:string, revision?:string }
+type Args = { key?:string, query?:string, revision?:string, page?:number }
 type Snapshot = z.infer<typeof snapshot>
 const limit = 8
 
@@ -139,7 +141,9 @@ export async function agentAction(action:Action,args:Args,scheduled=false):Promi
     const info={mode,day:batch.day,created:batch.created,stale:batch.day!==today,warnings:batch.warnings}
     stage='lead matching'
     // Recheck permissions on every read. Candidate addresses stay separate from client profiles.
-    const {rows}=queue(batch,clients,today)
+    const entries=organizationRows(queue(batch,clients,today).rows,clients)
+    if(action==='organization')return {...info,...organizationProfile(entries,args.query!.trim(),args.page)}
+    const rows=entries.map(e=>e.row)
     if(action==='scan'){
       stage='snapshot saving'
       if(activity){

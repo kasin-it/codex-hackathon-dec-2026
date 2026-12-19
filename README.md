@@ -4,6 +4,8 @@ Waterflow finds organizations preparing or managing grants, records the evidence
 
 **No dashboard or API key is needed for the local demo.** Use the [Eve agent](agent/README.md) for chat. The local CLI can run the pipelines independently.
 
+Connect an MCP client with the [Waterflow MCP guide](docs/mcp.md) to browse grant calls, match organizations, inspect evidence and see public contacts from the latest scan. The default tools are read-only.
+
 ## First run
 
 Use Node.js 26 for the whole project. The root CLI also supports Node.js 22.18 or newer. Run from the repository root.
