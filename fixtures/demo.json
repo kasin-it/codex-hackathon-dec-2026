@@ -1,0 +1,93 @@
+{
+  "clients": [
+    {
+      "id": "sample-sme",
+      "org": "Przykład (fictional SME)",
+      "topics": [
+        "eurogrants"
+      ],
+      "audience": [
+        "sme"
+      ],
+      "alerts": true,
+      "permission": "unknown"
+    }
+  ],
+  "signals": [
+    {
+      "id": "decision:2026-1-PL01-KA220-HED-000454557",
+      "org": "UNIWERSYTET SWPS",
+      "kind": "rejected",
+      "title": "Legal (Communication) Design Mindset",
+      "url": "https://erasmusplus.org.pl/brepo/panel_repo_files/2026/07/31/lqp5en/ka220-hed-wyniki-na-strone-2026.pdf#page=16",
+      "evidence": "p. 16, row 137 · 2026-1-PL01-KA220-HED-000454557 · odrzucony - niska jakość",
+      "at": "2026-07-31",
+      "topics": [
+        "higher-education",
+        "education"
+      ],
+      "applicationId": "2026-1-PL01-KA220-HED-000454557"
+    },
+    {
+      "id": "signed:FENG.01.01-IP.02-0261/26",
+      "org": "INTERMAG SPÓŁKA Z OGRANICZONĄ ODPOWIEDZIALNOŚCIĄ",
+      "kind": "signed",
+      "title": "Opracowanie innowacyjnych formulacji produktów mikrobiologicznych do aplikacji dolistnej, doglebowej i donasiennej zwiększających produktywność i stabilność agroekosystemów",
+      "url": "https://funduszeeuropejskie.gov.pl/wp-content/uploads/2026/12/525_Umowy_pelna_lista_2026_11_30.xlsx",
+      "evidence": "XLSX row 32294 · FENG.01.01-IP.02-0261/26 · Data podpisania umowy 2026-10-16",
+      "at": "2026-10-16",
+      "nip": "6370112065",
+      "topics": [
+        "rd",
+        "innovation"
+      ],
+      "applicationId": "FENG.01.01-IP.02-0261/26"
+    },
+    {
+      "id": "intent:0c18c643baaf79c17a7af73f",
+      "org": "Powiat Tarnowski",
+      "kind": "intent",
+      "title": "Wspólny wniosek w konkursie FEMP.15.02-IP.01-086/26",
+      "url": "https://powiattarnowski.pl/starostwo/ogloszenie-o-otwartym-naborze-partnera-do-wspolnego-przygotowania-i-realizacji-projektu/",
+      "evidence": "Powiat Tarnowski zamierza złożyć w odpowiedzi na konkurs nr FEMP.15.02-IP.01-086/26 · termin ofert partnerów 2026-12-23 15:00",
+      "at": "2026-12-03",
+      "expires": "2026-12-23",
+      "nip": "9930660913",
+      "topics": [
+        "education"
+      ]
+    }
+  ],
+  "calls": [
+    {
+      "id": "erasmus-ka220-hed-2027-1",
+      "title": "Erasmus+ KA220-HED – Partnerstwa współpracy w szkolnictwie wyższym",
+      "url": "https://erasmus-plus.ec.europa.eu/sites/default/files/2026-11/cooperation-partnerships-higher-education-KA220-HED.pdf",
+      "evidence": "PDF p. 1 | KA220-HED-3E6859BC | 09 Mar 2027 12:00:00 (Brussels time)",
+      "deadline": "2027-03-09",
+      "topics": [
+        "higher-education",
+        "education"
+      ],
+      "audience": [
+        "university"
+      ]
+    },
+    {
+      "id": "fe-7a843c6f27e856c77f01",
+      "title": "Granty na eurogranty",
+      "url": "https://www.funduszeunijne.gov.pl/nabory/212-granty-na-eurogranty-3/",
+      "evidence": "https://funduszeeuropejskie.gov.pl/wp-content/uploads/2026/12/NABORY_Krajowe_Programy_grudzien_aktualizacja.xlsx | Aktualne_konkurencyjne!6 | 2026-11-19 – 2027-03-31 | MŚP i organizacje badawcze",
+      "deadline": "2027-03-31",
+      "opens": "2026-11-19",
+      "topics": [
+        "eurogrants",
+        "innovation"
+      ],
+      "audience": [
+        "sme",
+        "research"
+      ]
+    }
+  ]
+}

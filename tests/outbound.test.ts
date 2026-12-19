@@ -1,0 +1,112 @@
+import assert from 'node:assert/strict'
+import { mkdtempSync, readFileSync, rmSync, existsSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test, { type TestContext } from 'node:test'
+import { deliver, receipt } from '../src/delivery.ts'
+import { findEmail } from '../src/enrich.ts'
+import { buildQueue, inputSchema, profile, type Profile } from '../src/pipeline.ts'
+
+const today = '2026-12-19'
+const demo = inputSchema.parse(JSON.parse(readFileSync(new URL('../fixtures/demo.json', import.meta.url), 'utf8')))
+const call = demo.calls.find(c => c.topics.includes('eurogrants'))!
+const client = profile.parse({
+  ...demo.clients[0], org: 'Sample Lab', contact: 'Anna Testowa', email: 'anna@example.org',
+  role: 'Project lead', roleVerified: true, roleSource: 'https://example.org/staff/anna',
+  permission: 'granted', purposes: ['alert'], consentRef: 'test-opt-in-42'
+})
+const alert = (p: Profile = client, opportunity = call) =>
+  buildQueue({ clients: [p], signals: [], calls: [opportunity] }, [], today)[0]
+const unexpected = async () => assert.fail('Unexpected transport call')
+function directory(t: TestContext) {
+  const path = mkdtempSync(join(tmpdir(), 'waterflow-outbound-'))
+  t.after(() => rmSync(path, { recursive: true, force: true }))
+  return path
+}
+
+test('verified roles, documented consent, purpose and applicant type are independently required', async t => {
+  const dir = directory(t)
+  const missing: Partial<Profile>[] = [
+    { roleVerified: false }, { roleSource: undefined }, { role: undefined },
+    { contact: undefined }, { email: undefined }, { consentRef: undefined },
+    { permission: 'unknown' }, { purposes: ['retry'] }, { audience: [] }
+  ]
+  for (const change of missing) {
+    const row = alert({ ...client, ...change })
+    assert.equal(row.status, 'hold')
+    await assert.rejects(deliver(dir, row, row.revision, unexpected, today), /Held/)
+    assert.equal(existsSync(receipt(dir, row)), false)
+  }
+})
+
+test('an opt-out on a different profile for the same address suppresses all contact', () => {
+  const suppressed = profile.parse({ id: 'former', org: 'Other', permission: 'opted-out', email: 'ANNA@example.org' })
+  const [row] = buildQueue({ clients: [client, suppressed], signals: [], calls: [call] }, [], today)
+  assert.equal(row.status, 'hold')
+  assert.ok(row.reasons.includes('opt-out'))
+  assert.equal(row.draft, null)
+})
+
+test('only the approved revision can be delivered, once per client and call even after an extension', async t => {
+  const dir = directory(t)
+  const row = alert()
+  const extended = alert(client, { ...call, deadline: '2027-04-24' })
+  assert.equal(row.status, 'review')
+  assert.notEqual(extended.revision, row.revision)
+  await assert.rejects(deliver(dir, extended, row.revision, unexpected, today), /changed/)
+  await assert.rejects(deliver(dir, row, row.revision, unexpected, call.deadline), /window/)
+  const sent = await deliver(dir, row, row.revision, async (email, draft) => {
+    assert.equal(email, client.email)
+    assert.deepEqual(draft, row.draft)
+    return 'mock-acceptance'
+  }, today)
+  assert.equal(sent, 'mock-acceptance')
+  const record = JSON.parse(readFileSync(receipt(dir, row), 'utf8'))
+  assert.equal(record.status, 'accepted')
+  assert.equal(record.revision, row.revision)
+  await assert.rejects(deliver(dir, extended, extended.revision, unexpected, today), /Already attempted/)
+})
+
+test('changing draft text or recipient in place invalidates the approval', async t => {
+  const dir = directory(t)
+  const row = alert()
+  for (const edited of [
+    { ...row, draft: { ...row.draft!, text: 'Different message' } },
+    { ...row, client: { ...client, email: 'another@example.org' } }
+  ]) {
+    await assert.rejects(deliver(dir, edited, row.revision, unexpected, today), /changed/i)
+    assert.equal(existsSync(receipt(dir, edited)), false)
+  }
+})
+
+test('an ambiguous SMTP timeout reserves the delivery until manual reconciliation', async t => {
+  const dir = directory(t)
+  const row = alert()
+  await assert.rejects(deliver(dir, row, row.revision, async () => { throw Error('timeout') }, today), /timeout/)
+  assert.equal(JSON.parse(readFileSync(receipt(dir, row), 'utf8')).status, 'reserved')
+  await assert.rejects(deliver(dir, row, row.revision, unexpected, today), /Already attempted/)
+})
+
+test('BetterContact requests work email only, without modifying the client or consent', async () => {
+  const missing = { ...client, email: undefined, permission: 'unknown' as const, consentRef: undefined }
+  const before = structuredClone(missing)
+  const fake: typeof fetch = async (url, init) => {
+    assert.equal(url, 'https://api.bettercontact.rocks/v2/enrich')
+    assert.equal(init?.method, 'POST')
+    assert.equal(new Headers(init?.headers).get('authorization'), 'Bearer mock')
+    assert.deepEqual(JSON.parse(String(init?.body)), {
+      first_name: 'Anna', last_name: 'Testowa', company: client.org, enrich: ['email']
+    })
+    return Response.json({ email: 'candidate@example.org', verified: true })
+  }
+  const result = await findEmail(missing, 'mock', fake)
+  assert.equal(result.candidate, 'candidate@example.org')
+  assert.deepEqual(missing, before)
+  const unverified = await findEmail(missing, 'mock', async () => Response.json({ email: 'guess@example.org', verified: false }))
+  assert.equal(unverified.candidate, null)
+  await assert.rejects(findEmail(missing, 'mock', async () => new Response(null, { status: 202 })), /202/)
+  for (const p of [client, { ...missing, roleVerified: false }, { ...missing, contact: 'Company office' },
+    { ...missing, role: 'Recruiter' }, { ...missing, permission: 'opted-out' as const }]) {
+    await assert.rejects(findEmail(p, 'mock', unexpected), /verified named role/)
+  }
+})

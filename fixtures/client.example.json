@@ -1,0 +1,16 @@
+{
+  "clients": [
+    {
+      "id": "sample-sme",
+      "org": "Przykład (fictional SME)",
+      "topics": [
+        "eurogrants"
+      ],
+      "audience": [
+        "sme"
+      ],
+      "alerts": true,
+      "permission": "unknown"
+    }
+  ]
+}

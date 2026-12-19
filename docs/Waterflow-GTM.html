@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Waterflow | From grant signals to sales actions</title>
+<style>
+ :root{
+ color-scheme:light dark;
+ --paper:var(--background,#fff);--ink:var(--foreground,#202e34);
+ --green:#137260;--violet:#7360ac;--amber:#996123;
+ --edge:color-mix(in srgb,var(--ink) 14%,var(--paper));
+ --sub:color-mix(in srgb,var(--ink) 72%,var(--paper));
+ --sans:var(--font-sans,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif);
+}
+@media(prefers-color-scheme:dark){:root{--paper:var(--background,#15181d);--ink:var(--foreground,#f0f3f7);--green:#73d8bd;--violet:#b8a8fa;--amber:#f7bc81}}
+:root.dark{--green:#73d8bd;--violet:#b8a8fa;--amber:#f7bc81}
+*{box-sizing:border-box}
+html,body{margin:0;color:var(--ink);font-family:var(--sans)}
+main{max-width:1280px;margin:auto}
+button,a{touch-action:manipulation}
+button{color:inherit;font:inherit;cursor:pointer;background:none;border:0}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+#map{display:block;width:100%;margin:12px auto;overflow:visible}
+.node{cursor:pointer;outline:none}
+.divider{fill:var(--edge)}
+.waiting{fill:color-mix(in srgb,var(--amber) 7%,var(--paper))}
+.leads .origin{fill:var(--violet)}
+.leads .offer,.leads .trail.active .name.offer{fill:var(--green)}
+.leads .hold{fill:var(--amber)}
+.leads .trail.active .plate{fill:color-mix(in srgb,var(--violet) 7%,transparent)}
+.leads .trail.active text.name:not(.origin,.offer){fill:var(--ink)}
+.leads .arrow{stroke:color-mix(in srgb,var(--green) 65%,var(--paper))}
+.leads .minor{fill:color-mix(in srgb,var(--ink) 82%,var(--paper))}
+.leads .trail:hover .plate{fill:color-mix(in srgb,var(--violet) 10%,transparent)}
+@media(max-width:659px){#map.leads{max-width:460px}}
+
+.input{--tone:var(--violet)}
+.output{--tone:var(--amber)}
+.process{--tone:var(--green)}
+.panel{fill:color-mix(in srgb,var(--green) 6.5%,var(--paper))}
+.wire,.spine,.arrow{fill:none;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round}
+.wire{stroke:color-mix(in srgb,var(--tone) 41%,var(--paper))}
+.spine,.arrow{stroke:color-mix(in srgb,var(--green) 58%,var(--paper))}
+.arrow{stroke-width:2}
+.wire.on{stroke:var(--tone);stroke-width:2.6}
+.wire.dim{opacity:.36}
+text{user-select:none;pointer-events:none;fill:var(--ink);font-family:var(--sans)}
+.heading{font-weight:650;letter-spacing:-.02em}
+.process .heading{fill:var(--green)}
+.name{font-weight:570}
+.minor{fill:var(--sub)}
+.badge{fill:color-mix(in srgb,var(--tone) 10%,var(--paper))}
+.step{fill:var(--green)}
+.number{font-weight:650;fill:var(--paper)}
+.glyph{fill:none;color:var(--tone);stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.plate{fill:transparent}
+.node.active:not(.process) .badge{fill:color-mix(in srgb,var(--tone) 20%,var(--paper))}
+.node.active .name{fill:var(--tone)}
+.node:hover .plate,.node:focus-visible .plate,.node[aria-pressed=true] .plate{fill:color-mix(in srgb,var(--tone) 9%,transparent)}
+.node:focus-visible .plate{stroke:var(--tone);stroke-width:2}
+.node.dim:not(:focus-visible):not(:hover){opacity:.42}
+nav{display:flex;align-items:center;gap:clamp(10px,2.1vw,30px);flex-wrap:wrap;row-gap:0;border-bottom:1px solid var(--edge)}
+nav button{position:relative;padding:11px 0 12px;font-size:clamp(12px,1.33vw,15px);font-weight:500;color:var(--sub)}
+nav button[aria-pressed=true],nav button:hover{color:var(--green)}
+nav button[aria-pressed=true]:after{position:absolute;content:'';bottom:-1px;left:0;right:0;height:2px;background:var(--green)}
+nav button[data-route=win]{margin-left:auto}
+nav button:nth-child(-n+3){font-weight:650}
+#info{display:grid;grid-template-columns: minmax(140px,23%) 1fr;gap:3.3%;border-top:1px solid var(--edge);padding:18px 0 12px;scroll-margin-top:12px}
+h2{font-size:clamp(16px,1.8vw,22px);line-height:1.23;letter-spacing:-.025em;font-weight:600;margin:0}
+p,li{font-size:clamp(13px,1.3vw,16px);line-height:1.5;margin:0;max-width:88ch}
+p+p{color:var(--sub);margin-top:5px}
+.links{display:flex;gap:6px 21px;flex-wrap:wrap;margin-top:11px}
+a{color:var(--green);font-size:clamp(12px,1.22vw,15px);text-decoration:none}
+a:hover{text-decoration:underline}
+.links a:after{content:' ↗';font:0.92em var(--sans)}
+details{margin-top:12px;font-size:14px;max-width:75ch}
+summary{cursor:pointer;color:var(--green);font-weight:550}
+details p{margin-top:9px}
+.back{display:none}
+@media(max-width:850px){nav span{display:none}}
+@media(max-width:639px){
+ nav{justify-content:space-between;gap:0}nav button{font-size:clamp(10px,3.05vw,13px)}
+ nav button:nth-child(-n+3){width:33.33%;font-size:13px;border-bottom:1px solid var(--edge)}
+ nav button[data-route=win]{margin-left:0}
+ #info{display:block;padding:13px 0 8px}h2{margin-bottom:6px}
+ .back{display:block;padding:12px 0;font:12px var(--sans);color:var(--sub)}
+}
+@media(max-width:335px){nav button{padding:9px 0}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{
+ :root{color-scheme:light;--ink:#161c21;--paper:white;--green:#137260}
+ @page{size:landscape;margin:10mm}
+ *{print-color-adjust:exact}nav span,.back{display:none}main{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<main>
+<nav id="paths" aria-label="Trace a lead through the diagram"></nav>
+<svg id="map" xmlns="http://www.w3.org/2000/svg" aria-label="Waterflow GTM. Eight public sources feed the Waterflow agent and four sales outputs. Select a step to inspect it." role="group"></svg>
+
+<section id="info" aria-live="polite" aria-atomic="true"></section>
+<noscript>Enable JavaScript to explore the Waterflow diagram. The companion Waterflow-GTM.md contains the complete workflow.</noscript>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const urls={
+ bart:['Grant coordinator vacancy','https://www.pracuj.pl/praca/koordynator-ds-projektow-i-dotacji-k-m-slupno-pow-wolominski,oferta,1005254578'],
+ projects:['Bart projects','https://bart.pl/eu-projects/'],
+ awards:['PARP confirmation','https://www.parp.gov.pl/?id=91689&view=article'],
+ bldg:['BLDG careers','https://bldg.pl/kariera/specjalista-ds-rozliczania-projektow/'],
+ eve:['Vercel Eve','https://eve.dev/docs/channels/eve'],
+ schedule:['Eve schedules','https://eve.dev/docs/schedules'],
+ flow:['Vercel Workflows','https://vercel.com/docs/workflows'],
+ approve:['Approvals','https://eve.dev/docs/human-in-the-loop'],
+ schema:['AI SDK','https://ai-sdk.dev/docs/ai-sdk-core/generating-structured-data'],
+ byo:['Gateway BYOK','https://vercel.com/docs/ai-gateway/authentication-and-byok/byok'],
+ pg:['Postgres','https://vercel.com/docs/postgres'],
+ blob:['Private Blob','https://vercel.com/docs/storage/vercel-blob'],
+ e2e:['Playwright API tests','https://playwright.dev/docs/api-testing'],
+ smart:['PARP SMART','https://www.parp.gov.pl/component/grants/grants/sciezka-smart'],
+ result:['INTERMAG decision · p. 1','https://www.parp.gov.pl/storage/grants/documents/743/Sciezka-SMART-1_2026---Aktualizacja-nr-4-listy-ocenionych-Etap-2.pdf#page=1'],
+ fers:['NCBR FERS','https://www.gov.pl/web/ncbr/aktualnosci-fers'],
+ reg:['Signed agreements · XLSX','https://funduszeeuropejskie.gov.pl/wp-content/uploads/2026/12/525_Umowy_pelna_lista_2026_11_30.xlsx'],
+ ncn:['NCN projects','https://projekty.ncn.gov.pl/'],
+ nip:['REGON','https://wyszukiwarkaregon.stat.gov.pl/appBIR/index.aspx'],
+ krs:['KRS','https://wyszukiwarka-krs.ms.gov.pl/'],
+ sole:['CEIDG','https://biznes.gov.pl/pl/portal/0093'],
+ parp:['Adviser directory','https://uslugirozwojowe.parp.gov.pl/wyszukiwarka/dostawca-uslug/szukaj'],
+ staff:['PCSS directory','https://www.pcss.pl/kierownictwo/'],
+ inn:['Innology services','https://www.innology.pro/'],
+ office:['Company office','https://intermag.pl/kontakt/'],
+ partner:['KLS Partners','https://uslugirozwojowe.parp.gov.pl/wyszukiwarka/dostawca-uslug/podglad?id=198971'],
+ pcss:['PCSS Talks','https://www.pcss.pl/podcast/'],
+ talk:['Listen at 05:50','https://www.pcss.pl/files/2026/04/pcss-podcast-30.mp3#t=350,390'],
+ cons:['Consortium members','https://www.pcss.pl/puchacz-nowa-infrastruktura-dla-cyberbezpieczenstwa-i-ai/'],
+ pod:['CORDIScovery','https://cordis.europa.eu/videos-podcasts/en'],
+ rss:['NCN podcast RSS','https://anchor.fm/s/da58c82c/podcast/rss'],
+ old:['Erasmus+ results · row 137','https://erasmusplus.org.pl/brepo/panel_repo_files/2026/07/31/lqp5en/ka220-hed-wyniki-na-strone-2026.pdf'],
+ next:['2027 KA220-HED form','https://erasmus-plus.ec.europa.eu/sites/default/files/2026-11/cooperation-partnerships-higher-education-KA220-HED.pdf'],
+ guide:['Programme guide','https://erasmus-plus.ec.europa.eu/programme-guide/part-b/key-action-2/cooperation-partnerships'],
+ euro:['PARP Eurogrants','https://www.parp.gov.pl/harmonogram-naborow/grants/granty-na-eurogranty-1'],
+ nawa:['NAWA','https://nawa.gov.pl/instytucje/partnerstwa-strategiczne/ogloszenie'],
+ law:['Polish law · Art. 398','https://eli.gov.pl/api/acts/DU/2024/1221/text.html'],
+ privacy:['GDPR','https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng/']
+};
+const icons={
+ jobs:'<rect x="3" y="9" width="26" height="19" rx="2"/><path d="M11 9V5h10v4M3 16l10 3h6l10-3M14 17h4v5h-4z"/>',
+ sites:'<rect x="2" y="5" width="28" height="22" rx="2"/><path d="M2 12h28M7 8.5h.2m4 0h.2M7 17h12m-12 5h17"/>',
+ chat:'<path d="M4 5h24v18H14l-7 5v-5H4zM10 12h12m-12 5h8"/>',
+ terminal:'<rect x="2" y="5" width="28" height="22" rx="2"/><path d="m8 11 5 5-5 5m9 0h7"/>',
+ key:'<circle cx="10" cy="16" r="7"/><path d="M17 16h13m-4 0v5m-5-5v3"/>',
+ database:'<ellipse cx="16" cy="7" rx="11" ry="4"/><path d="M5 7v17a11 4 0 0 0 22 0V7M5 15a11 4 0 0 0 22 0"/>',
+ files:'<path d="M3 7h10l4 4h12v15H3zM3 15h26"/>',
+ tick:'<path d="M16 3 27 7v8q0 8-11 14Q5 23 5 15V7zM11 16l4 4 7-8"/>',
+ watch:'<path d="M2 16q14-20 28 0-14 20-28 0z"/><circle cx="16" cy="16" r="5"/>',
+ results:'<path d="M7 3h12l6 6v20H7zM19 3v7h6M11 16l2 2 3-4m-5 9 2 2 3-4m3-5h2m-2 7h2"/>',
+ signed:'<path d="M23 11V4H5v24h19M9 10h9M9 15h5M9 23l2-3 2 3 2-1M18 23l1-5 8-8 3 3-8 8zM25 12l3 3"/>',
+ registry:'<path d="M2 12 16 4l14 8H2zm3 13h22M3 28h26M7 15v7m6-7v7m6-7v7m6-7v7"/>',
+ directory:'<rect x="3" y="6" width="26" height="21" rx="1"/><circle cx="11" cy="14" r="3"/><path d="M6 22q5-7 10 0m3-10h6m-6 4h6m-6 4h4"/>',
+ audio:'<path d="M2 14v4m4-8v12m4-16v20m4-14v8m4-17v26m4-19v12m4-15v18m4-11v4"/>',
+ calls:'<path d="M3 8h26v20H3zM9 4v7m14-7v7M3 14h26m-19 7h12m-4-4 4 4-4 4"/>',
+ brief:'<path d="M10 5H4v23h24V5h-6M11 3h10v5H11zM9 14h14M9 19h9M9 24h6"/>',
+ matchGrant:'<circle cx="13.5" cy="13.5" r="10"/><path d="m21 21 8 8M9 14l3 3 6-7"/>',
+ mail:'<path d="M3 6h26v20H3zM3 8l13 10L29 8M3 26l9-10m17 10-9-10"/>',
+ review:'<path d="M16 3 27 7v8q0 8-11 14Q5 23 5 15V7zM13 11v9m6-9v9"/>'
+};
+// The visual is a playbook. It performs no network requests and sends no messages.
+const cards={
+ registry:['','','Check the company','Look up the legal name and NIP tax number in KRS and REGON. Match a grant decision to a signed agreement by project ID. Check NCN for the project lead.','A company representative may have signing authority. Check separately who collects the documents.',['krs','nip','sole','reg','ncn']],
+ find:['','','Find the project lead','Use a staff directory, project office or company team page to verify the person responsible for reporting. Save the published work email or phone with its source.','Grant results identify applicants. Contact details usually come from a different page. Keep shared inboxes at company level and never guess a personal address.',['staff','office','projects']],
+ hub:['','','Confirm permission','Check the consent history for the specific channel and purpose. A public work address, podcast or vacancy alone cannot authorize outreach.','Keep email and phone on hold by default. Suppress opt-outs. The agent can research a lead without sending anything.',['law','privacy']],
+ mail:['','','Invite the team to a 20-minute call','When contact is permitted, ask the agent for a Polish draft using one verified fact and one offer. Review it in chat. A person decides whether to send it.','On the call, ask which documents were hardest to collect last time. Agree on a pilot covering one report, one owner and one deadline. Measure time spent and reminders sent.',[]],
+ review:['','','Keep the lead on hold','Leave email and phone on hold. Ask the agent to track a specific change such as a signed agreement, a new call or a vacancy closing.','A changed signal prompts fresh research. Only an invitation or appropriate permission can change the outreach decision. Respect opt-outs.',['law','privacy']]
+};
+const simple={
+ results:['Target accounts','Target teams','Choose the accounts','Start with grant advisers managing several clients and R&D teams delivering funded projects. Include university project offices when the team coordinates multiple partners.'],
+ signed:['Grant decisions','Grant status','Track grant decisions','Separate submitted, selected, signed, unsuccessful and pending applications. Recheck revisions before choosing a next step.'],
+ registry:['Active projects','Active projects','Estimate reporting workload','Count concurrent projects and partners, then verify the next real milestone. A project count alone cannot show a bottleneck.'],
+ directory:['Team roles','Team roles','Identify the responsible team','Distinguish the person doing the reporting from the budget owner. Keep public work contacts separate from permission to use them.'],
+ audio:['Team needs','Specific gaps','Check what the team says','Distinguish a confirmed problem from a hypothesis. Ask who collects missing evidence and how they know it is complete.'],
+ jobs:['Open grant roles','Grant roles','Watch for hiring','Look for a project manager or coordinator with explicit responsibility for grant claims, reporting or audits. Recheck that the vacancy is current.'],
+ parse:['Capture signals','Record what changed','Capture the event','Keep dates, decision stages, hiring duties and reported problems distinct.'],
+ join:['Match accounts','Link teams and projects','Connect related records','Group each organization’s projects and people. Keep separate applications and revisions intact.'],
+ find:['Verify contacts','Check roles and details','Find the workflow owner','Check work email and phone individually. Keep shared inboxes at the organization level.'],
+ score:['Rank leads','Assess fit and timing','Choose a next step','Prioritize confirmed problems and upcoming deadlines. Keep marketing permissions separate from the lead’s priority.'],
+ hub:['Research agent','Agent','Work entirely in chat','Ask for a scan or set a schedule. The agent returns ranked leads, explains the evidence, answers questions and prepares drafts for review.'],
+ brief:['Check the lead','Verify the role','Review a lead','See the team, event, date, confirmed facts, missing evidence and the next question.'],
+ matchGrant:['Find a new call','Check eligibility','Find a follow-on opportunity','For an unsuccessful application, check the next call, eligibility, partner requirements, deadline and reusable material.'],
+ mail:['Ask for 20 min','With permission','Invite the team to a call','When permission is confirmed, review a Polish draft and invite the lead to a 20-minute call. If the team confirms a problem, propose a pilot for one report. The agent never sends email.'],
+ review:['Hold outreach','No permission','Plan the follow-up','Ask to monitor a decision or revisit a deadline. Record opt-outs and keep each contact channel on hold until permission is verified.']
+};
+const platform={
+ results:['Chat','Eve HTTP','Chat client','An authenticated client starts a session, streams results and accepts follow-up questions. The same conversation handles review and draft approval.','Use a scoped user token and verify session membership.',['eve'],'chat'],
+ signed:['Terminal','CLI client','Command line','A CLI can call the same Eve session API. Retain the session and operation IDs to reconnect or retry without duplicating work.','Use the same authorization checks for chat and terminal requests.',['eve'],'terminal'],
+ registry:['Schedules','Weekdays','Scheduled research','Run a weekday scan at 08:00 Warsaw time with a workspace-scoped service identity. Save changed records for the next conversation.','Background runs can collect and rank candidates. Draft approval requires an interactive session.',['schedule'],'calls'],
+ directory:['Access','User tokens','Workspace access','Verify tokens, check workspace ownership and enforce roles in each tool. Keep model credentials server-side.','Treat outside content as data. It cannot grant permissions or call tools.',['eve'],'key'],
+ audio:['Files','Private upload','File intake','Accept authorized files or transcript excerpts. Validate format, retain permitted originals and pass private object IDs between steps.','Flag missing transcripts and keep the original timestamp for each extract.',['blob'],'files'],
+ jobs:['Sessions','Resume runs','Resumable conversation','Save the session ID and stream events. Reconnect after interruptions. Deduplicate starts with a stable operation ID.','Keep approval state bound to the workspace, reviewer and evidence version.',['eve','approve'],'watch'],
+ parse:['Workflows','Resume interrupted jobs','Vercel Workflows','Use the Eve runtime to run collection, verification and enrichment in retryable steps. Make database writes idempotent.','Keep each revision and use the latest verified record for decisions.',['flow']],
+ join:['AI SDK','Zod schema','Structured extraction','Use the Vercel AI SDK with Zod to extract typed claims. Check each claim against the original text or table.','A valid schema alone cannot verify a fact. Reject mismatches and retain unknowns.',['schema']],
+ find:['AI Gateway','OpenAI BYOK','Vercel AI Gateway','Use openai/gpt-5.4-mini with the team’s OpenAI key. Restrict routing to OpenAI, omit fallback models and enable No Fallback to Vercel Keys.','Strict BYOK requires purchased Gateway credits and a positive balance. Budget $0.20 per 1,000 requests plus OpenAI usage.',['byo']],
+ score:['Access rules','TypeScript','Deterministic checks','Enforce workspace access, evidence checks, duplicate handling, consent and approval in TypeScript.','The model can propose a draft. Only an authorized reviewer can approve its creation. There is no send tool.',['approve']],
+ hub:['Vercel Eve','Agent','Vercel Eve agent','Use one TypeScript agent with scoped tools to collect, verify, enrich, review and draft. Operate from an authenticated chat or terminal.','This is a proposed architecture. Pin the Eve version while in preview.',['eve','flow']],
+ brief:['Postgres','Neon','Structured records','Persist accounts, events, revisions, roles, permissions and approvals in Neon Postgres.','Deduplicate by workspace, record ID, source and revision. Keep distinct projects separate.',['pg'],'database'],
+ matchGrant:['Blob','Private files','Private Vercel Blob','Store permitted original documents and transcripts as private objects. Retrieve them through an authorized handler.','Pass IDs to workflow steps. Keep sensitive data out of logs.',['blob'],'files'],
+ mail:['Approval','In chat','Conversation review','Return ranked evidence in the conversation. Ask for approval before generating one draft and check the evidence version again.','A denial creates no draft. A draft grants no outreach permission.',['approve'],'chat'],
+ review:['Playwright','API tests','End-to-end tests','Exercise the agent API with fixed inputs and an isolated database. Check retries, workspace isolation, approvals, stale evidence and provider failure.','Run a separate opt-in smoke test for live BYOK. The current offline tests exercise the diagram only.',['e2e'],'tick']
+};
+const examples={
+ clean:['Workflow','Run it in chat','“Check my watchlist for new grants, unsuccessful applications and hiring. Rank the teams, explain why and suggest a next step.”','Review the results, request a Polish draft or schedule another check in the same conversation.',[],[]],
+ tech:['Tech stack','Vercel Eve agent','Run one TypeScript agent from chat, a terminal or a schedule. Use Vercel AI Gateway with an OpenAI key, Neon Postgres, private Blob and Playwright API tests.','Proposed stack. Select a component for implementation details. Strict BYOK requires purchased Gateway credits and a positive balance.',['eve','byo','e2e'],[]],
+ hiring:['Hiring','Bart · Słupno','A December 2026 job listing asks a grant coordinator to manage deadlines, invoices and audit files with outside advisers. Grant experience is preferred. PARP independently confirms funded work.','Recheck the vacancy. Find the finance lead on Bart’s own site and ask how advisers track missing invoices. Use Pracuj.pl for discovery. Automate only permitted career pages and licensed feeds.',['bart','projects','awards','bldg'],['jobs'],'Dokumenty do rozliczenia projektu','Jak zespół finansowy i zewnętrzni doradcy sprawdzają, których faktur i załączników jeszcze brakuje przed rozliczeniem projektu? Jeśli to przydatne, mogę przygotować przykładową listę kontrolną dla jednego raportu.'],
+ all:['Lead sources','Explore a lead','Select a row for the original sources and a sample Polish email. The agent finds leads and drafts messages in chat. You decide whether to send them.','Examples checked in December 2026. Recheck dates and decisions before use.',['smart','fers','reg','old','bart','pcss','parp'],[]],
+ win:['Signed grant','INTERMAG','PARP selected the R&D project. The agreement register confirms PLN 4,187,048.23 in funding, signed on 16 October 2026. Project FENG.01.01-IP.02-0261/26 matches NIP 6370112065.','The published contact reaches the company office. Identify the reporting lead and the next deadline. If invited, offer a checklist for one reporting requirement.',['result','reg','office','smart','fers','ncn'],['results'],'Pierwszy raport w projekcie SMART','Czy możemy przejść przez jeden wymóg z umowy i wspólnie ustalić, jakie dokumenty będą potrzebne do pierwszego raportu? Wystarczy fragment bez danych poufnych.'],
+ retry:['Unsuccessful','Uniwersytet SWPS','The 2026 Erasmus+ list records an unsuccessful proposal. The 2027 KA220-HED round is a possible match, with a 9 March 2027 deadline at noon Brussels time.','Verify the current decision, partner commitments and eligibility. Offer a one-page comparison only if the team requests it.',['old','next','guide','euro','nawa'],['matchGrant'],'Kolejny nabór KA220-HED','Jeśli planują Państwo wrócić do projektu „Legal (Communication) Design Mindset”, mogę zestawić wymagania nowego naboru z poprzednim planem prac. Czy przyda się Państwu lista materiałów, które można wykorzystać ponownie?'],
+ pod:['Podcast','PCSS / PUCHACZ','At 05:50, the speakers describe a project spanning 11 sites. The directory identifies Agnieszka Stokłosa as head of Project Support.','Confirm who coordinates partner evidence. The interview establishes the project’s scale. It gives no evidence of a reporting problem.',['talk','cons','staff','pcss','pod','rss'],['audio'],'Dokumenty od partnerów projektu PUCHACZ','W PCSS Talks usłyszałem, że w projekcie PUCHACZ uczestniczy 11 ośrodków. Jak przed terminem raportu sprawdzają Państwo, od których partnerów brakuje jeszcze dokumentów?'],
+ adviser:['Adviser','Innology','The firm prepares and settles R&D grants for clients. Find the consultant handling several reporting deadlines and verify how the team gathers attachments.','If invited, propose one shared checklist for a client and adviser. Compare time spent and reminders sent with the previous cycle.',['inn','parp','partner'],['directory'],'Wspólna lista dokumentów dla doradcy i klienta','Proponuję przetestować jedną listę dokumentów przy najbliższym rozliczeniu. Konsultant ustala wymagania, a klient widzi, co ma dostarczyć i do kiedy. Czy możemy wybrać jeden projekt do takiej próby?']
+};
+</script>
+<script>
+let route='all', selected='';
+function currentCards(){return route==='clean'?simple:route==='tech'?platform:cards}
+const right=['brief','matchGrant','mail','review'],mid=['parse','join','find','score'];
+const svg=$('map');
+const text=(x,y,str,cls,size,anchor='start')=>
+ '<text x="'+x+'" y="'+y+'" class="'+cls+'" font-size="'+size+'" text-anchor="'+anchor+'">'+str+'</text>';
+const rect=(x,y,w,h,r,cls)=>
+ '<rect class="'+cls+'" x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'"/>';
+const circle=(x,y,r,cls)=>'<circle class="'+cls+'" cx="'+x+'" cy="'+y+'" r="'+r+'"/>';
+const path=(d,cls,id='')=>'<path class="'+cls+'" d="'+d+'"'+(id?' data-to="'+id+'"':'')+'/>';
+const cleanIcons={results:'watch',signed:'results',registry:'files',audio:'chat',review:'calls'};
+// Each row links a real public record to one prospect and one proposed offer.
+const journeys=[
+ {id:'results',route:'win',icon:'signed',
+  source:['PARP grant results','EU agreements register'],
+  lead:['INTERMAG signed a grant','PLN 4.19m in funding'],
+  offer:['Plan the first report','List documents and owners']},
+ {id:'matchGrant',route:'retry',icon:'calls',
+  source:['Erasmus+ results','KA220-HED call guide'],
+  lead:['SWPS proposal declined','Next deadline 9 March 2027'],
+  offer:['Compare the next call','Show what can be reused']},
+ {id:'jobs',route:'hiring',icon:'jobs',
+  source:['Pracuj.pl vacancies','Employer careers pages'],
+  lead:['Bart sought a coordinator','Grant reporting and audits'],
+  offer:['Offer an audit checklist','Track invoices with finance']},
+ {id:'audio',route:'pod',icon:'audio',
+  source:['PCSS Talks podcast','Interview at 05:50'],
+  lead:['PCSS described 11 sites','One joint research project'],
+  offer:['Ask who collects files','Offer a partner checklist']},
+ {id:'directory',route:'adviser',icon:'directory',
+  source:['Innology services','PARP adviser directory'],
+  lead:['Innology helps clients','Apply for grants and report'],
+  offer:['Pilot one client report','Test a shared checklist']}
+];
+const checks=[
+ ['registry','Check the company','KRS and REGON','Match name and tax ID'],
+ ['find','Find the project lead','Staff and project pages','Verify work email or phone'],
+ ['hub','Confirm permission','Check consent records','Verify channel and purpose']
+];
+const nextSteps=[
+ ['mail','With permission, invite them to a call','The agent drafts a Polish email. You review and send.','Use a 20-minute call to agree on a one-report pilot.'],
+ ['review','Without permission, monitor the lead','Do not email or call. Ask the agent to track changes.','Wait for an invitation before contacting the team.']
+];
+function drawLeads(view){
+ const small=view<660,W=small?Math.max(334,Math.min(460,view)):840;
+ const head=small?34:49,step=small?137:68,checksY=head+step*journeys.length+9;
+ const actionY=checksY+(small?194:133),H=actionY+(small?207:122);
+ const out=[];
+ svg.setAttribute('viewBox','0 0 '+W+' '+H);
+ svg.setAttribute('aria-label','Where to find grant leads, what each signal means and what to do next. Select a row for sources and a sample message.');
+ svg.classList.add('leads');
+ const caption=(x,y,title)=>text(x,y,title,'heading',small?17:19);
+ const rule=y=>rect(5,y,W-10,1,0,'divider');
+ const arrow=(x,y)=>'<g transform="translate('+x+' '+y+')">'+path('M0 0h17m-5 -5 5 5-5 5','arrow')+'</g>';
+ function button(id,group,x,y,w,h,body,example=''){
+   const title=example?examples[example][1]:cards[id][2];
+   return '<g class="node '+group+'" role="button" aria-pressed="false" tabindex="0" aria-label="'+title+'" data-key="'+id+'" data-example="'+example+'">'+rect(x,y,w,h,8,'plate')+body+'</g>';
+ }
+ function pair(x,y,lines,cls=''){
+   return text(x,y-2,lines[0],'name '+cls,small?14:16)+text(x,y+18,lines[1],'minor',small?13:14.6);
+ }
+ if(small)out.push(caption(6,23,'Where leads come from'));
+ else out.push(caption(10,30,'Where we look'),caption(305,30,'Lead and signal'),caption(590,30,'What to offer'));
+ out.push(rule(head-1));
+ journeys.forEach(({id,route:key,icon,source,lead,offer},i)=>{
+   const y=head+i*step,cy=y+(small?21:32);
+   let body=circle(25,cy,17,'badge')+'<g class="glyph" transform="translate(15 '+(cy-10)+') scale(.625)">'+icons[icon]+'</g>';
+   if(small){
+     body+=text(52,y+16,source[0],'name origin',14)+text(52,y+33,source[1],'minor',12.6);
+     body+=text(11,y+57,lead[0],'name',14)+text(11,y+74,lead[1],'minor',13);
+     body+=arrow(12,y+96)+text(40,y+101,offer[0],'name offer',14)+text(40,y+119,offer[1],'minor',13);
+   }else{
+     body+=pair(54,cy,source,'origin')+arrow(263,cy+2)+pair(305,cy,lead)+arrow(548,cy+2)+pair(590,cy,offer,'offer');
+   }
+   out.push(button(id,'input trail',2,y+2,W-4,step-4,body,key),rule(y+step-1));
+ });
+ out.push(caption(10,checksY+25,'How we find the right person'));
+ checks.forEach(([id,title,source,task],i)=>{
+   const x=small?4:[4,293,578][i],y=checksY+38+(small?i*51:0);
+   let body=circle(x+18,y+16,12,'step')+text(x+18,y+21,i+1,'number',14,'middle');
+   body+=text(x+38,y+20,title,'name',small?14:16);
+   if(small)body+=text(x+38,y+39,source+' · '+['Name and tax ID','Email or phone','Channel and purpose'][i],'minor',12.5);
+   else body+=text(x+38,y+42,source,'minor',14.6)+text(x+38,y+61,task,'minor',14.6);
+   out.push(button(id,'process',x,y,small?W-8:254,small?49:71,body));
+   if(!small&&i<2)out.push(arrow([263,548][i],y+19));
+ });
+ nextSteps.forEach(([id,title,line1,line2],i)=>{
+   const x=small?3:4+i*422,y=actionY+(small?i*100:0),width=small?W-6:410;
+   const lines=small?(i?['Do not send an email or call. Monitor','new decisions or wait for an invitation','from the team.']:['The agent drafts a Polish email. You','review and send. Use a 20-minute call','to agree on a pilot for one report.']):[line1,line2];
+   out.push(rect(x,y,width,small?95:108,12,i?'waiting':'panel'));
+   let body=text(x+15,y+26,title,'heading '+(i?'hold':'offer'),small?15:18);
+   lines.forEach((line,j)=>body+=text(x+15,y+(small?47:54)+j*(small?18:22),line,'minor',small?13.5:15));
+   out.push(button(id,i?'output':'process',x,y,width,small?95:108,body));
+ });
+ svg.innerHTML=out.join('');
+ paint();
+}
+
+function draw(){
+ const view=svg.clientWidth;if(!view)return;
+ const data=currentCards(),tech=data===platform,small=view<625;
+ if(data===cards)return drawLeads(view);
+ svg.classList.remove('leads');
+ const left=['results','signed','registry','directory','audio','jobs'];
+ const titles=tech?['Agent access','Vercel Eve','Storage & review']:['Signals',data.hub[0],'Next steps'];
+ svg.setAttribute('aria-label',titles.join(' to ')+'. Select a step to inspect it.');
+ // Desktop uses one shared vertical scale. On small screens the three groups flow down the page.
+ const W=small?Math.min(460,Math.max(326,view)):Math.min(1100,Math.max(800,view));
+ const k=small?1:W/800, top=small?0:24*k;
+ const rows=small?left.length/2:left.length;
+ const span=small?rows*52:334*k;
+ const head=small?40:54*k, boxW=small?W-16:W*.32, boxX=(W-boxW)/2;
+ const boxTop=small?head+span+30:top;
+ const boxH=small?244:head+span;
+ const outTop=small?boxTop+boxH+33:top, H=small?outTop+head+116:boxTop+boxH+top;
+ const first=boxTop+head, gap=(boxH-head-10*k)/4;
+ const font=small?13.5:15.5*k,sub=small?11.8:13.6*k,heading=small?17:20*k;
+ const inputW=small?W/2:W*.233,outputW=small?W/2:W*.251;
+ const margin=small?1:W*.014,outputX=W-margin-outputW;
+ const center=first+(boxH-head)/2-5*k;
+ const start=margin+inputW+3*k,end=outputX-7*k;
+ const back=[],wires=[],nodes=[];
+ svg.setAttribute('viewBox','0 0 '+W+' '+H);
+ back.push(rect(boxX,boxTop,boxW,boxH,18*k,'panel'));
+ const labelX=margin+7*k;
+ const labelY=head*.5+heading*.34;
+ back.push(text(labelX,top+labelY,titles[0],'heading',heading));
+ back.push(text(small?labelX:outputX+7*k,outTop+labelY,titles[2],'heading',heading));
+ function node(id,group,x,y,w,h,body){
+   const title=data[id][2].replaceAll('&','&amp;');
+   nodes.push('<g role="button" aria-pressed="false" tabindex="0" aria-label="'+title+'" class="node '+group+'" data-key="'+id+'">'+rect(x,y,w,h,9*k,'plate')+body+'</g>');
+ }
+ function row(id,x,y,w,h,side){
+   const [name,desc]=data[id],two=side==='output'||data!==simple;
+   const r=small?14:18*k,cx=x+r+7*k,tx=cx+r+(small?7:11)*k;
+   const glyph=data[id][6]||(data===simple&&cleanIcons[id])||id;
+   const z=r*1.14/32;
+   let body=circle(cx,y,r,'badge')+'<g class="glyph" transform="translate('+(cx-z*16)+' '+(y-z*16)+') scale('+z+')">'+icons[glyph]+'</g>';
+   body+=text(tx,y+(two?-.13:.34)*font,name,'name',font);
+   if(two)body+=text(tx,y+sub*1.23,desc,'minor',sub);
+   node(id,side,x,y-h/2,w,h,body);
+ }
+ function branch(id,fromX,fromY,toX,toY,side){
+   const dx=(toX-fromX)*.53;
+   wires.push(path('M'+fromX+' '+fromY+' C'+(fromX+dx)+' '+fromY+' '+(toX-dx)+' '+toY+' '+toX+' '+toY,'wire '+side,id));
+ }
+ function arrow(x,y,down=false){
+   wires.push('<g transform="translate('+x+' '+y+') rotate('+(down?90:0)+') scale('+k+')">'+path('M-16 0H0M-5 -5L0 0L-5 5','arrow')+'</g>');
+ }
+ left.forEach((id,i)=>{
+   const step=span/rows;
+   const y=top+head+((small?Math.floor(i/2):i)+.5)*step-4*k;
+   row(id,small?W/2*(i%2):margin,y,inputW,step-3*k,'input');
+   if(!small)branch(id,start,y,boxX-21*k,center,'input');
+ });
+ if(small){arrow(W/2,boxTop-8,true);arrow(W/2,boxTop+boxH+25,true)}
+ else arrow(boxX-5*k,center);
+ const inset=small?18:21*k,bx=boxX+inset,sy=first+gap/2;
+ node('hub','process',boxX+5*k,boxTop+4*k,boxW-10*k,head-6*k,
+   text(bx,boxTop+labelY,titles[1],'heading',heading));
+ const point=bx+13*k;
+ if(!tech)wires.push(path('M'+point+' '+sy+'v'+(gap*3),'spine'));
+ mid.forEach((id,i)=>{
+   const y=sy+i*gap,tx=point+26*k;
+   let body=tech?circle(point,y,4.5*k,'step'):circle(point,y,13*k,'step')+text(point,y+4.8*k,i+1,'number',14*k,'middle');
+   body+=text(tx,y-2*k,data[id][0],'name',font)+text(tx,y+1.23*sub,data[id][1],'minor',sub);
+   node(id,'process',boxX+6*k,y-gap/2+2*k,boxW-12*k,gap-4*k,body);
+ });
+ right.forEach((id,i)=>{
+   const step=small?57:(span-10*k)/4;
+   const y=outTop+head+((small?Math.floor(i/2):i)+.5)*step;
+   row(id,small?W/2*(i%2):outputX,y,outputW,step-4*k,'output');
+   if(!small){
+     branch(id,boxX+boxW,center,end,y,'output');
+     wires.push(path('M'+(end-5*k)+' '+(y-4*k)+'l'+(5*k)+' '+4*k+' -'+5*k+' '+4*k,'wire output',id));
+   }
+ });
+ svg.innerHTML=[...back,...wires,...nodes].join('');
+ paint();
+}
+function paint(){
+ const focus=examples[route][5];
+ svg.querySelectorAll('.node').forEach(el=>{
+  const id=el.dataset.key,on=focus.includes(id)||selected===id;
+  el.classList.toggle('active',on);
+  el.setAttribute('aria-pressed',String(selected===id||el.dataset.example===route));
+ });
+ svg.querySelectorAll('[data-to]').forEach(el=>{
+  const id=el.dataset.to,on=selected===id;
+  el.classList.toggle('on',on);
+ });
+ $('paths').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.route===route)));
+}
+function describe(){
+ const [title,detail,note,links=[]]=selected?currentCards()[selected].slice(2):examples[route].slice(1);
+ const [, , , , , ,subject,message]=examples[route];
+ $('info').innerHTML='<h2>'+title+'</h2><div><p>'+detail+'</p>'+(note?'<p>'+note+'</p>':'')+
+ (links.length?'<div class="links">'+links.map(key=>'<a target="_blank" rel="noopener noreferrer" href="'+urls[key][1]+'">'+urls[key][0]+'</a>').join('')+'</div>':'')+
+ (subject&&!selected?'<details><summary>Example email in Polish · by request only</summary><p lang="pl"><b>'+subject+'</b><br><br>Dzień dobry,<br><br>'+message+'<br><br>Pozdrawiam<br>Marek Budkowski, Waterflow Labs</p></details>':'')+
+ '<button type="button" class="back" onclick="document.getElementById(\'map\').scrollIntoView()">↑ Back to diagram</button></div>';
+}
+$('paths').innerHTML=['all','clean','tech','win','retry','pod','hiring','adviser'].map(key=>'<button type="button" data-route="'+key+'">'+examples[key][0]+'</button>').join('');
+function change(id,tab){
+ const before=currentCards();
+ const journey=!tab&&before===cards&&journeys.find(item=>item.id===id);
+ if(journey)tab=route===journey.route?'all':journey.route;
+ selected=tab||selected===id?'':id;route=tab||(before===cards?'all':route);
+ if(before!==currentCards())draw();else paint();
+ describe();
+ if((selected||examples[route][5].length)&&$('info').getBoundingClientRect().bottom>window.innerHeight)$('info').scrollIntoView({block:'nearest'});
+}
+$('paths').addEventListener('click',e=>{if(e.target.dataset.route)change('',e.target.dataset.route)});
+svg.addEventListener('click',e=>{const target=e.target.closest('.node');change(target?target.dataset.key:'','')});
+svg.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();change(e.target.dataset.key,'')}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')change('','all')});
+let lastWidth=0;
+new ResizeObserver(()=>{if(lastWidth!==svg.clientWidth){lastWidth=svg.clientWidth;draw()}}).observe(svg);
+draw();describe();
+</script>
+</body>
+</html>

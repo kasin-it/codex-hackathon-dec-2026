@@ -1,0 +1,9 @@
+.waterflow/
+.env*
+agent/.env*
+agent/.eve/
+agent/.output/
+node_modules/
+agent/node_modules/
+test-results/
+playwright-report/

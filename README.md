@@ -1,0 +1,110 @@
+# Waterflow · Polish grant leads
+
+Waterflow finds organizations preparing or managing grants, records the evidence and drafts a Polish follow-up. Start with the [four interactive scenarios](docs/Waterflow-pipelines.html). Each one shows the source, prospect, proposed offer and reason to hold.
+
+**No dashboard or API key is needed for the local demo.** Use the [Eve agent](agent/README.md) for chat. The local CLI can run the pipelines independently.
+
+## First run
+
+Use Node.js 26 for the whole project. The root CLI also supports Node.js 22.18 or newer. Run from the repository root.
+
+```sh
+npm ci
+npm run gtm -- demo
+WATERFLOW_DEMO=1 node src/service/demo.ts
+```
+
+The first demo shows the CLI summary. The second runs the agent tools directly and displays evidence and Polish drafts. Expect four examples on hold. The [fixture](fixtures/demo.json) replays 19 December 2026 with three public records and one fictional client. The CLI demo writes a separate snapshot. Neither demo needs the model, sends email or refreshes the live queue.
+
+| Path | Evidence and decision | Next action |
+|---|---|---|
+| [Award](docs/Waterflow-pipelines.html#signed) | INTERMAG signed an agreement. A selection alone stays on hold. | Identify the reporting lead and offer to map documents for one report in 20 minutes. |
+| [Retry](docs/Waterflow-pipelines.html#declined) | SWPS received an explicit negative decision. Check appeals and compare the next Erasmus+ round. | Show what can be reused. Verify eligibility, partners and dates first. |
+| [Intent](docs/Waterflow-pipelines.html#planning) | Powiat Tarnowski sought a partner to prepare a joint application. | Verify the partner deadline and offer an application checklist. A grant-related vacancy alone goes to monitoring. |
+| [Client alert](docs/Waterflow-pipelines.html#calls) | A new call matches a saved client's topics, applicant type and geography. | Review the official rules and offer a short eligibility check with the deadline and link. |
+
+## Run a live scan
+
+```sh
+npm run gtm -- scan
+npm run gtm -- list --changes intent
+npm run gtm -- list SWPS
+```
+
+Run `npm run gtm -- list --changes` to see new or changed leads from the last successful scan. The first run establishes the baseline. Filter by organization or by `award`, `retry`, `intent`, `alert` or `monitor`.
+
+Use `npm run gtm -- show KEY` with a returned key. Check the original evidence, dates, matched topics, directory suggestions, hold reasons and draft. A draft may appear on hold. Awards and application plans older than 90 days without a specific expiry move to monitoring.
+
+**[First live scan, 19 December 2026](docs/Waterflow-first-run.md)** covered 386 PDF decisions, 1,311 signed projects, 23 call candidates, two explicit plans and two job postings. All 1,684 queue entries stayed on hold. The client-alert demo used a fictional SME.
+
+- **Decisions and signatures.** The [decision reader](src/decisions.ts) covers three specific 2026 PDFs from NCBR FERS, NCBR SMART and Erasmus+ KA220-HED. It checks row counts. Add a parser and tests for each new layout. The [agreement register](https://funduszeeuropejskie.gov.pl/raporty-i-analizy-stan-wdrazania-funduszy-europejskich-w-polsce-w-latach-2021-2027-lista-umow-z-miejscami-realizacji/) supplies FENG.01.01 and FERS.01.05 signatures. Check the workbook date. The reader can fall back to the November 2026 edition.
+- **Intent.** The [collector](src/intent.ts) checks Powiat Tarnowski, Powiat Dąbrowski and BLDG careers. It accepts attributed Polish transcript excerpts and job text. Supply the transcript yourself. Recruitment contacts stay out of outreach.
+- **Calls.** The [call reader](src/calls.ts) checks the [national and regional workbooks](https://funduszeeuropejskie.gov.pl/aktualne-nabory/) and one 2027 Erasmus+ form. Matches favor shared topics before the earliest deadline when finding a follow-on call. The matcher excludes the closing day in Warsaw to avoid sending after an unknown cutoff. Recheck the exact hour and rules before outreach.
+
+**Daily operation.** Run `npm run gtm -- watch` in a supervised process for an immediate scan and another 24 hours after each run. Stop with Ctrl+C. Alternatively configure the Eve schedule for weekdays at 08:00 Warsaw time. Choose one scheduler. Neither scan path sends email.
+
+**Local files.** Use `WATERFLOW_DIR` to change the default private directory `.waterflow/`. Check warnings and the scan's `failed` list. A failed collector writes `partial.json` and leaves `current.json` unchanged. An interrupted or failed live scan blocks sends until another full scan succeeds. Verify the snapshot date and missing sources before relying on a result. Local files contain contact and evidence data. Keep them out of source control.
+
+## Bring your own client list
+
+Set `WATERFLOW_INPUT` to a private JSON file or use `.waterflow/input.json`. Start with [the client example](fixtures/client.example.json). Use a stable ID for each client and a ten-digit NIP string when available. `alerts: true` requests matching. Email permission has its own fields. No saved clients means no client alerts.
+
+```json
+{
+  "clients": [{
+    "id": "sample-sme",
+    "org": "Example SME",
+    "topics": ["eurogrants", "rd"],
+    "audience": ["sme"],
+    "region": "łódzkie",
+    "alerts": true,
+    "permission": "unknown"
+  }]
+}
+```
+
+Use exact tags from the [call reader](src/calls.ts). Add optional `signals`, `calls`, `transcripts` or `jobs` arrays using the [input schema](src/sources.ts). The [CSV import guide](src/imports/README.md) covers sponsor exports. Test a file offline with an isolated state directory. This keeps imported rows separate from a real queue.
+
+```sh
+WATERFLOW_DIR=.waterflow/sandbox WATERFLOW_INPUT=fixtures/demo.json npm run gtm -- import
+WATERFLOW_DIR=.waterflow/sandbox npm run gtm -- list
+```
+
+Import uses today's date. A live scan combines the configured input with the public sources. Avoid importing historical calls into a production scan.
+
+## Verify the contact and review the draft
+
+1. Confirm the role on a staff or project page. Check the exact person and employer. Run the [public directory check](src/directory/README.md) with `node src/directory/cli.ts` to recheck [the research CSV](docs/waterflow-contacts.csv). Verify responsibility for the specific project separately. Record `contact`, `role`, `roleSource`, `roleVerified` and the verified work `email` on the client.
+2. For a missing email, an authorized operator can run `npm run gtm -- enrich CLIENT_ID --confirm-lookup`. This shares a verified two-part name and organization with BetterContact and can spend credits. Verify the returned candidate before updating the profile.
+3. Record `permission` as `unknown`, `granted` or `opted-out`. For granted email permission, record the supporting `consentRef` and the exact authorized `purposes`, chosen from `award`, `retry`, `intent` and `alert`. Record opt-outs immediately. Run a fresh scan after any change.
+4. Only a reviewer with explicit authorization to send should use `npm run gtm -- send KEY --approve REVISION`. **This delivers a real email.** Review the recipient, source, eligibility and exact message from `show`. The CLI requires a same-day live scan, unchanged settings, matching revision and `review` status. Eve has no send tool. The CLI and Eve maintain separate snapshots. To deliver a message discussed in chat, run a live CLI scan with the same client data and review the CLI revision.
+
+Keep the delivery directory stable. A `reserved` receipt after an SMTP error requires checking the provider’s logs before any retry. An `accepted` receipt confirms SMTP handoff only.
+
+## Accounts and environment
+
+Use [the environment checklist](.env.example) to configure only the needed variables through the runtime or a secret manager. Keep them out of client JSON, prompts and version control.
+
+| Capability | Configuration |
+|---|---|
+| Local research | No provider keys. Optional `WATERFLOW_DIR` and `WATERFLOW_INPUT`. |
+| [Vercel Eve chat](agent/README.md) | Separate npm package in `agent/`. Set `WATERFLOW_WORKSPACE` and a random `WATERFLOW_JWT_SECRET` of at least 32 bytes. Follow the [agent guide](agent/README.md) to issue an analyst or reviewer token. Use `AI_GATEWAY_API_KEY` locally or Vercel OIDC in deployment. Configure the OpenAI key in AI Gateway and disable provider-key fallback for strict BYOK. See the [budget and routing notes](docs/Waterflow-stack.md#openai-through-vercel-ai-gateway). |
+| Eve service | `WATERFLOW_DEMO=1` selects fixture data for the agent service only. The CLI uses its own `demo` command. Live mode takes an optional `WATERFLOW_CLIENTS_JSON` array. The chat model still needs Gateway credentials. Enable `WATERFLOW_SCHEDULE_ENABLED=1` only after configuring cloud storage. |
+| [Neon and private Vercel Blob](src/storage/README.md) | Apply the storage migration. Set `WATERFLOW_STORAGE=cloud`, `WATERFLOW_WORKSPACE`, `DATABASE_URL` and `BLOB_READ_WRITE_TOKEN`. Use `WATERFLOW_STORAGE=local` only outside Vercel. |
+| Optional BetterContact | `BETTERCONTACT_API_KEY` for explicitly requested lookups. Zynt and Loopster imports use locally mapped CSV files. |
+| Optional CLI delivery | `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_PORT` (465 by default or 587). Keep these out of the chat agent. |
+
+## Checks and references
+
+```sh
+npm run typecheck
+npm test
+npx playwright install chromium
+npm run e2e
+```
+
+After configuring Eve, try “Scan the sources, show SWPS with the original decision and next call, and tell me what still needs checking.” Review the cited row and deadline, then request a draft in the same conversation.
+
+The Playwright suite exercises the interactive guides. Follow the [agent guide](agent/README.md) for the separate build and authentication checks. Live cloud connections, charged lookups and delivery need separate configuration and authorization.
+
+[Sales playbook](docs/Waterflow-GTM.md) · [Source map](docs/Waterflow-GTM.html) · [Sponsor tools](docs/Waterflow-tools.md) · [Original strategy](https://claude.ai/artifact/5PbFiLfo84V2t4Q9KM3xpg#f3e88e5f-edc3) · [Decision log](docs/wiki/index.md)

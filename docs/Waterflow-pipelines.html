@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Waterflow · Four grant pipelines</title>
+<style>
+:root{
+ color-scheme:light dark;
+ --paper:var(--background,#fff);--ink:var(--foreground,#172e35);--muted-text:color-mix(in srgb,var(--ink) 74%,var(--paper));
+ --rule:color-mix(in srgb,var(--ink) 15%,var(--paper));--sea:#096d5b;--iris:#6551a7;--oak:#95521c;--lake:#20639c;
+ --body:var(--font-sans,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif);
+}
+@media(prefers-color-scheme:dark){
+ :root{--paper:var(--background,#131b1f);--ink:var(--foreground,#e7eff0);--sea:#75d8ba;--iris:#c2b0ff;--oak:#ffc588;--lake:#83c7fa}
+}
+:root.dark{--sea:#75d8ba;--iris:#c2b0ff;--oak:#ffc588;--lake:#83c7fa}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font:clamp(14px,1.42vw,17px)/1.46 var(--body)}
+main{max-width:1160px;margin:auto}
+a{color:var(--sea);text-decoration-thickness:1px;text-underline-offset:.18em}
+a:hover{text-decoration-thickness:2px}
+button:focus-visible,a:focus-visible{outline:2px solid var(--lake);outline-offset:2px}
+p,h2,h3,dl,dd,ol{margin:0}
+svg{display:block;stroke:currentColor;stroke-width:1.75;fill:none;stroke-linecap:round;stroke-linejoin:round}
+#icons{position:absolute;width:0;height:0}
+[data-flow=signed]{--tone:var(--sea)}
+[data-flow=declined]{--tone:var(--iris)}
+[data-flow=planning]{--tone:var(--oak)}
+[data-flow=calls]{--tone:var(--lake)}
+.grid{display:grid;grid-template-columns:30fr 4fr 26fr 4fr 30fr 3fr;gap:0 .6%;align-items:center;text-align:left;width:100%;padding-inline:1.25%}
+.head{padding-block:.65em;font-weight:650;font-size:1.05em;letter-spacing:-.02em;border-bottom:1px solid var(--rule)}
+.head span:nth-child(2){grid-column:3}
+.head span:nth-child(3){grid-column:5}
+.lane{background:none;border:none;border-bottom:1px solid var(--rule);padding-block:1.03em;color:inherit;font:inherit;cursor:pointer;position:relative}
+.lane:hover,.lane[aria-expanded=true]{background:color-mix(in srgb,var(--tone) 6%,transparent)}
+.lane[aria-expanded=true]::before{content:"";position:absolute;inset:8px auto 8px 0;width:3px;border-radius:4px;background:var(--tone)}
+.lane strong{display:block;font-size:1.01em;line-height:1.28;letter-spacing:-.012em;font-weight:630}
+.lane small{display:block;color:var(--muted-text);font-size:.91em;line-height:1.32;margin-top:.24em}
+.lane .source{display:flex;align-items:center;gap:.68em}
+.lane .source strong{color:var(--tone)}
+.icon{width:2.55em;height:2.55em;flex:none;padding:.55em;background:color-mix(in srgb,var(--tone) 10%,var(--paper));color:var(--tone);border-radius:50%}
+.arrow{height:1.55em;width:72%;color:var(--tone);margin:auto}
+.toggle{height:1.2em;width:1.2em;margin:auto;color:var(--tone)}
+.lane[aria-expanded=true] .toggle{transform:rotate(180deg)}
+.note{display:flex;gap:.6em;align-items:baseline;color:var(--muted-text);font-size:.92em;padding:.9em .2em;line-height:1.48}
+.note strong{color:var(--ink)}
+.note svg{width:1.2em;height:1.2em;flex:none;transform:translateY(.25em)}
+#run{border-top:1px solid var(--rule);padding:.75em 0;overflow-wrap:anywhere}
+#run summary{cursor:pointer;color:var(--sea);font-weight:650}
+#run summary:focus-visible{outline:2px solid var(--lake);outline-offset:3px}
+#run h3{margin-top:1em}
+#run p{font-size:.94em;color:var(--muted-text);margin-top:.45em;max-width:85ch}
+#run code{font: .92em/1.5 var(--font-mono,ui-monospace,monospace);color:var(--ink)}
+#run pre{white-space:pre-wrap;overflow-wrap:anywhere;background:color-mix(in srgb,var(--ink) 5%,var(--paper));border-radius:var(--radius,10px);padding:16px;margin:.7em 0;font:inherit}
+#run dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.28em 1em;margin-block:.6em}
+#run dt{font-weight:580;font-size:.95em}
+@media(max-width:480px){#run dl{display:block}#run dt{margin-top:.45em}}
+article{scroll-margin:20px;padding:1.15em 0 1.4em;border-top:1px solid var(--rule)}
+article header{display:flex;align-items:baseline;gap:.45em 1em;justify-content:space-between;flex-wrap:wrap;margin-bottom:1.2em}
+h2{font-size:clamp(20px,2.1vw,28px);line-height:1.2;letter-spacing:-.032em;font-weight:630}
+article header span,footer{font-size:.88em;color:var(--muted-text)}
+.split{display:grid;grid-template-columns:1.16fr 1fr;gap:4%}
+.steps{list-style:none;padding:0;counter-reset:step}
+.steps li{position:relative;counter-increment:step;padding:0 0 1em 2.45em}
+.steps li:not(:last-child)::after{content:"";position:absolute;left:.825em;top:1.68em;bottom:0;border-left:1px solid color-mix(in srgb,var(--tone) 45%,var(--paper))}
+.steps li::before{content:counter(step);position:absolute;top:0;left:0;display:grid;place-items:center;width:1.9em;height:1.9em;border-radius:50%;font-weight:650;font-size:.86em;color:var(--paper);background:var(--tone)}
+.steps li:last-child{padding-bottom:0}
+h3{font-size:1em;font-weight:650;letter-spacing:-.01em}
+.steps p{font-size:.94em;color:var(--muted-text);margin-top:.25em;overflow-wrap:anywhere}
+article a{color:var(--tone)}
+aside{background:color-mix(in srgb,var(--tone) 5%,var(--paper));padding:16px;border-radius:var(--radius,12px);align-self:start;overflow-wrap:anywhere}
+aside h3{color:var(--tone)}
+aside p{font-size:.95em;margin-top:.84em}
+.subject{font-weight:630;padding-bottom:.85em;border-bottom:1px solid var(--rule)}
+.hold{margin-top:1.35em;padding:.83em 0 0;border-top:1px solid var(--rule);font-size:.94em}
+.hold b{color:var(--tone)}
+footer{padding:.95em 0 1em;border-top:1px solid var(--rule)}
+@media(max-width:670px){
+ .head{display:none}
+ .grid{grid-template-columns:1.12fr 1fr 1.45em;gap:.47em .52em;padding:12px 8px}
+ .lane .source{grid-column:1/3;align-items:center;gap:.52em;font-size:1.07em}
+ .source .icon{width:2em;height:2em;padding:.38em}
+ .source small{font-size:.84em}
+ .lane .trigger,.lane .offer{font-size:.95em}
+ .trigger{grid-column:1}
+ .offer{grid-column:2/4;padding-left:1.1em;position:relative}
+ .offer::before{content:"→";color:var(--tone);position:absolute;left:-.3em;top:.28em}
+ .toggle{grid-column:3;grid-row:1}
+ .arrow{display:none}
+ .split{display:block}
+ aside{margin-top:1.2em}
+ .note{padding-inline:0}
+ .lane strong{line-height:1.25}
+}
+@media print{
+ :root{color-scheme:light;--ink:#172e35;--paper:#fff;--sea:#096d5b;--iris:#6551a7;--oak:#95521c;--lake:#20639c}
+ article[hidden]{display:block}
+ article{break-before:page}
+ .toggle{visibility:hidden}
+ *{print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<svg id="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+ <symbol id="arrow" viewBox="0 0 24 20"><path d="M2 10h19m-6-6 6 6-6 6"/></symbol>
+ <symbol id="chevron" viewBox="0 0 20 20"><path d="m5 8 5 5 5-5"/></symbol>
+ <symbol id="agreement" viewBox="0 0 24 24"><path d="M15 3H4v18h16V8zm0 0v5h5M8 13l3 3 5-5"/></symbol>
+ <symbol id="again" viewBox="0 0 24 24"><path d="M3 9a9 9 0 0 1 17-1M3 4v5h5m13 6a9 9 0 0 1-17 1m17 4v-5h-5"/></symbol>
+ <symbol id="plan" viewBox="0 0 24 24"><path d="m4 15 12-12 5 5L9 20l-7 2zM13 6l5 5M4 15l5 5m5 1h7"/></symbol>
+ <symbol id="calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4m8-4v4M3 10h18m-9 3v5m-2.5-2.5h5"/></symbol>
+</svg>
+<main>
+<section aria-label="Select a grant pipeline to inspect its sources, checks and draft email">
+ <div class="grid head" aria-hidden="true"><span>Where we look</span><span>What triggers a lead</span><span>What we offer</span></div>
+ <button class="grid lane" data-flow="signed" aria-expanded="true" aria-controls="signed">
+  <span class="source"><svg class="icon" aria-hidden="true"><use href="#agreement"/></svg><span><strong>Grant awarded</strong><small>NCBR, Erasmus+ and EU agreements</small></span></span>
+  <svg class="arrow" aria-hidden="true"><use href="#arrow"/></svg>
+  <span class="trigger"><strong>Signed agreement</strong><small>INTERMAG secured PLN 4.19 million</small></span>
+  <svg class="arrow" aria-hidden="true"><use href="#arrow"/></svg>
+  <span class="offer"><strong>First report checklist</strong><small>Assign each document to a team member</small></span>
+  <svg class="toggle" aria-hidden="true"><use href="#chevron"/></svg>
+ </button>
+ <button class="grid lane" data-flow="declined" aria-expanded="false" aria-controls="declined">
+  <span class="source"><svg class="icon" aria-hidden="true"><use href="#again"/></svg><span><strong>Grant rejected</strong><small>Erasmus+ results and next call guide</small></span></span>
+  <svg class="arrow" aria-hidden="true"><use href="#arrow"/></svg>
+  <span class="trigger"><strong>Explicit rejection</strong><small>SWPS has a possible next round</small></span>
+  <svg class="arrow" aria-hidden="true"><use href="#arrow"/></svg>
+  <span class="offer"><strong>Compare both calls</strong><small>Show what the team can reuse or update</small></span>
+  <svg class="toggle" aria-hidden="true"><use href="#chevron"/></svg>
+ </button>
+ <button class="grid lane" data-flow="planning" aria-expanded="false" aria-controls="planning">
+  <span class="source"><svg class="icon" aria-hidden="true"><use href="#plan"/></svg><span><strong>Planning to apply</strong><small>County partner requests</small></span></span>
+  <svg class="arrow" aria-hidden="true"><use href="#arrow"/></svg>
+  <span class="trigger"><strong>Preparing a bid</strong><small>Powiat Tarnowski seeks a partner</small></span>
+  <svg class="arrow" aria-hidden="true"><use href="#arrow"/></svg>
+  <span class="offer"><strong>Application plan</strong><small>Map partner roles, files and deadlines</small></span>
+  <svg class="toggle" aria-hidden="true"><use href="#chevron"/></svg>
+ </button>
+ <button class="grid lane" data-flow="calls" aria-expanded="false" aria-controls="calls">
+  <span class="source"><svg class="icon" aria-hidden="true"><use href="#calendar"/></svg><span><strong>New grant alert</strong><small>EU Funds workbooks and client interests</small></span></span>
+  <svg class="arrow" aria-hidden="true"><use href="#arrow"/></svg>
+  <span class="trigger"><strong>New client match</strong><small>A funding call fits the client’s interests</small></span>
+  <svg class="arrow" aria-hidden="true"><use href="#arrow"/></svg>
+  <span class="offer"><strong>Personalized alert</strong><small>Link the call, explain the fit and offer help</small></span>
+  <svg class="toggle" aria-hidden="true"><use href="#chevron"/></svg>
+ </button>
+</section>
+<p class="note"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"/></svg><span><strong>Before any email</strong> verify the recipient’s role, work address and email opt-in. A reviewer must approve the exact draft. Otherwise keep it on hold.</span></p>
+<details id="run">
+ <summary>Run these pipelines</summary>
+ <p>Use a terminal or ask your coding agent to run these commands from the project root. Install dependencies once with <code>npm ci</code> on Node.js 22.18 or later.</p>
+ <h3>Replay four examples offline</h3>
+ <pre><code>npm run gtm -- demo
+node -p "require('./.waterflow/demo.json').rows.map(r => [r.lane, r.org, r.status])"</code></pre>
+ <p>The demo uses the fixed date 19 December 2026. Its drafts stay in <code>.waterflow/demo.json</code>. It leaves your current scan untouched.</p>
+ <h3>Scan public records and filter the results</h3>
+ <pre><code>npm run gtm -- scan</code></pre>
+ <p>Check that <code>failed</code> is empty. A partial scan leaves the previous complete snapshot in place. These filters read <code>.waterflow/current.json</code>, never the demo.</p>
+ <dl>
+  <dt>Grant awarded</dt><dd><code>npm run gtm -- list award</code></dd>
+  <dt>Grant rejected</dt><dd><code>npm run gtm -- list retry</code></dd>
+  <dt>Planning to apply</dt><dd><code>npm run gtm -- list intent</code></dd>
+  <dt>New grant alert</dt><dd><code>npm run gtm -- list alert</code></dd>
+ </dl>
+ <p>Use <code>npm run gtm -- list SWPS</code> to find the organization. Substitute its key in <code>npm run gtm -- show KEY</code> to inspect evidence, match, hold reasons and draft. For new or updated matches, run <code>npm run gtm -- list alert --changes</code>. Use <code>npm run gtm -- watch</code> to scan immediately and every 24 hours while the process runs.</p>
+ <p><b>Coverage.</b> The scanner reads specific NCBR and Erasmus+ decision PDFs, EU agreements, county notices and funding calls. Check for new decision PDFs and revisions manually. The PARP decision below is a manual cross-check.</p>
+ <h3>Test a client alert without emailing anyone</h3>
+ <pre><code>WATERFLOW_DIR=.waterflow/trial WATERFLOW_INPUT=fixtures/client.example.json npm run gtm -- scan
+WATERFLOW_DIR=.waterflow/trial npm run gtm -- list alert</code></pre>
+ <p>The fictional SME subscribes to Eurogrants with unknown email permission. No compatible open call means no alert. For regular scans, add subscribed clients to <code>.waterflow/input.json</code> with <code>alerts</code> set to <code>true</code>, topics, audience and region. Confirm eligibility and record separate email permission for alerts.</p>
+ <h3>Import a job and a transcript together</h3>
+ <pre><code>mkdir -p .waterflow/rehearsal
+node src/imports/cli.ts signals zynt src/imports/fixtures/signals.csv &gt; .waterflow/rehearsal/input.json
+WATERFLOW_DIR=.waterflow/rehearsal npm run gtm -- import
+WATERFLOW_DIR=.waterflow/rehearsal npm run gtm -- list</code></pre>
+ <p>The job gives context. The transcript records a plan to apply. Both sample records are old enough to stay under monitoring. For a live run, combine reviewed signals, calls and clients in the same input file, then scan. Check role evidence, the source date, opt-outs and the deadline before approving any message.</p>
+ <h3>Try the workflow in chat</h3>
+ <pre><code>WATERFLOW_DEMO=1 node src/service/demo.ts</code></pre>
+ <p>This offline replay exercises the agent’s scan, list, show and draft tools. Ask a coding agent with terminal access, “Run the replay above. Show one lead per pipeline, its evidence and the Polish email. Explain each hold. Do not send anything.” The replay previews drafts without an email account.</p>
+</details>
+<article id="signed" data-flow="signed">
+ <header><h2>INTERMAG’s first report</h2><span>Signed on 16 October 2026</span></header>
+ <div class="split">
+ <ol class="steps">
+  <li><h3>Identify the funded project</h3><p>The manually checked <a href="https://www.parp.gov.pl/storage/grants/documents/743/Sciezka-SMART-1_2026---Aktualizacja-nr-4-listy-ocenionych-Etap-2.pdf#page=1">PARP SMART decision</a> names INTERMAG, application FENG.01.01-IP.02-0261/26, and PLN 4,187,048.23. Save the decision stage, revision and page.</p></li>
+  <li><h3>Confirm the signature</h3><p>Match the project ID and tax ID 6370112065 in the <a href="https://funduszeeuropejskie.gov.pl/wp-content/uploads/2026/12/525_Umowy_pelna_lista_2026_11_30.xlsx">signed agreements workbook</a>. If only selection is known, ask whether the team plans to sign before discussing a first report.</p></li>
+  <li><h3>Find the reporting lead</h3><p><a href="https://intermag.pl/kontakt/">INTERMAG’s contact page</a> lists a shared office. Identify who collects evidence and confirm the actual report deadline. Offer to map one requirement to an owner and due date.</p></li>
+ </ol>
+ <aside><h3>Sample email after permission</h3>
+  <div lang="pl"><p class="subject">Lista dokumentów do raportu SMART</p>
+  <p>Dzień dobry,</p><p>czy przy najbliższym raporcie SMART przydałaby się Państwu lista dokumentów z terminami i osobami odpowiedzialnymi za ich dostarczenie?</p>
+  <p>W ciągu 20 minut możemy rozpisać jeden wymóg na przykładzie zanonimizowanego fragmentu umowy. Czy warto umówić taką rozmowę?</p><p>Pozdrawiam<br>Zespół Waterflow Labs</p></div>
+ </aside>
+ </div>
+ <p class="hold"><b>Hold this example.</b> The signature is documented. The reporting lead, next milestone and email permission are still unknown.</p>
+</article>
+<article id="declined" data-flow="declined" hidden>
+ <header><h2>A second application for SWPS</h2><span>Candidate deadline 9 March 2027</span></header>
+ <div class="split">
+ <ol class="steps">
+  <li><h3>Read the decision itself</h3><p>Row 137 of the <a href="https://erasmusplus.org.pl/brepo/panel_repo_files/2026/07/31/lqp5en/ka220-hed-wyniki-na-strone-2026.pdf">2026 Erasmus+ results</a> records an unsuccessful SWPS proposal. Save the project title, application ID and outcome. Check revisions and appeals.</p></li>
+  <li><h3>Look for a comparable round</h3><p>The <a href="https://erasmus-plus.ec.europa.eu/sites/default/files/2026-11/cooperation-partnerships-higher-education-KA220-HED.pdf">2027 KA220-HED form</a> gives noon Brussels time on 9 March. Check applicant type, geography, activities and the <a href="https://erasmus-plus.ec.europa.eu/programme-guide/part-b/key-action-2/cooperation-partnerships">partner rules</a> before suggesting a fit.</p></li>
+  <li><h3>Ask whether the team will reapply</h3><p>Verify the university’s proposal coordinator. Offer a one-page comparison of reusable sections, changed requirements and missing commitments. Never infer why the proposal failed.</p></li>
+ </ol>
+ <aside><h3>Sample email after permission</h3>
+  <div lang="pl"><p class="subject">Kolejny nabór KA220-HED</p>
+  <p>Dzień dobry,</p><p>jeśli planują Państwo wrócić do projektu „Legal (Communication) Design Mindset”, warto sprawdzić <a href="https://erasmus-plus.ec.europa.eu/sites/default/files/2026-11/cooperation-partnerships-higher-education-KA220-HED.pdf">nabór KA220-HED</a>. Termin składania wniosków to 9 marca 2027 r. o godz. 12.00 czasu brukselskiego.</p>
+  <p>Czy przygotować krótkie porównanie wymagań i listę materiałów, które można wykorzystać ponownie?</p><p>Pozdrawiam<br>Zespół Waterflow Labs</p></div>
+ </aside>
+ </div>
+ <p class="hold"><b>Monitor if no call fits.</b> Reserve, withdrawn, missing and zero-funded records alone cannot establish rejection. Confirm the latest decision, partner commitments and permission before outreach.</p>
+</article>
+<article id="planning" data-flow="planning" hidden>
+ <header><h2>Powiat Tarnowski’s partner search</h2><span>Published 3 December 2026</span></header>
+ <div class="split">
+ <ol class="steps">
+  <li><h3>Capture explicit intent</h3><p>The <a href="https://powiattarnowski.pl/starostwo/ogloszenie-o-otwartym-naborze-partnera-do-wspolnego-przygotowania-i-realizacji-projektu/">county’s partner notice</a> asks for joint preparation of a school project under FEMP.15.02-IP.01-086/26. Record the publisher, date, exact wording and link.</p></li>
+  <li><h3>Separate preparation from submission</h3><p>The partner response deadline is 23 December 2026 at 15:00. Check the funding deadline separately. A <a href="https://bldg.pl/kariera/specjalista-ds-rozliczania-projektow/">grant vacancy</a> or <a href="https://www.pcss.pl/files/2026/04/pcss-podcast-30.mp3#t=350,390">podcast on project scale</a> only warrants research.</p></li>
+  <li><h3>Check whether help is wanted</h3><p>Confirm the project office and prepare a partner checklist. Keep the official partner selection process separate from sales. Verify that outside support is appropriate for this public entity.</p></li>
+ </ol>
+ <aside><h3>Sample email after permission</h3>
+  <div lang="pl"><p class="subject">Dokumenty od partnerów projektu szkolnego</p>
+  <p>Dzień dobry,</p><p>czy przy przygotowaniu wspólnego wniosku przyda się Państwu lista załączników od partnerów?</p>
+  <p>Możemy rozpisać, kto dostarcza każdy dokument i kiedy trzeba go sprawdzić. Czy przesłać przykład dla jednego zadania?</p><p>Pozdrawiam<br>Zespół Waterflow Labs</p></div>
+ </aside>
+ </div>
+ <p class="hold"><b>Research only if intent is unclear.</b> Recheck expired notices. Keep recruitment and tender inboxes out of sales outreach. This example does not establish a request for software.</p>
+</article>
+<article id="calls" data-flow="calls" hidden>
+ <header><h2>One new call for an existing client</h2><span>Illustrative client profile</span></header>
+ <div class="split">
+ <ol class="steps">
+  <li><h3>Start with the call</h3><p>Check the <a href="https://funduszeeuropejskie.gov.pl/aktualne-nabory/">national and regional workbooks</a> daily. Record the programme, link, application window, audience, region and topics. Recheck the organizer’s page for changes.</p></li>
+  <li><h3>Match an interested client</h3><p>This example uses a Polish SME interested in EU proposal costs. The <a href="https://www.funduszeunijne.gov.pl/nabory/212-granty-na-eurogranty-3/">Eurogrants listing</a> covers preparation costs. The workbook shows 19 November 2026 to 31 March 2027. Verify the applicable round and eligible expenses.</p></li>
+  <li><h3>Review one alert per client and call</h3><p>Require alerts to be enabled and a shared topic. Filter by region, audience and open dates. Ask the verified contact whether a short assessment would help. Include the official link and deadline. Check prior alerts to avoid repeats.</p></li>
+ </ol>
+ <aside><h3>Sample email after permission</h3>
+  <div lang="pl"><p class="subject">Możliwe wsparcie przygotowania wniosku UE</p>
+  <p>Dzień dobry,</p><p>w związku z planowanym wnioskiem unijnym może Państwa zainteresować nabór <a href="https://www.funduszeunijne.gov.pl/nabory/212-granty-na-eurogranty-3/">Granty na Eurogranty</a>. Program może pokryć część kosztów przygotowania dokumentacji. Wykaz podaje termin do 31 marca 2027 r.</p>
+  <p>Czy sprawdzić właściwą rundę i warunki udziału dla Państwa projektu?</p><p>Pozdrawiam<br>Zespół Waterflow Labs</p></div>
+ </aside>
+ </div>
+ <p class="hold"><b>Skip closed calls and mismatches.</b> If applicant type or regional eligibility remains unclear, keep the match for review. Without an interested, opted-in client, send nothing.</p>
+</article>
+<footer>December 2026 examples. Verify dates before use. The local agent CLI handles scans and review. A daily scan needs a running schedule. This page sends nothing. Optional SMTP delivery requires a separate send command. <a href="https://claude.ai/artifact/5PbFiLfo84V2t4Q9KM3xpg#f3e88e5f-edc3" target="_blank" rel="noopener noreferrer">Original strategy</a></footer>
+</main>
+<script>
+const lanes = Array.from(document.querySelectorAll('.lane'))
+const cases = Array.from(document.querySelectorAll('article'))
+const current = () => cases.find(panel => !panel.hidden)
+function select(id, update) {
+  const panel = cases.find(item => item.id === id)
+  for (const article of cases) article.hidden = article !== panel
+  for (const button of lanes) button.setAttribute('aria-expanded', String(button.dataset.flow === panel?.id))
+  if (update && panel && panel.getBoundingClientRect().top > innerHeight - 130) panel.scrollIntoView({block:'start'})
+}
+for (const button of lanes) {
+  button.addEventListener('click', () => select(current()?.id === button.dataset.flow ? '' : button.dataset.flow, true))
+}
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape') return
+  const panel = current()
+  if (!panel) return
+  select('', false)
+  lanes.find(button => button.dataset.flow === panel.id).focus()
+})
+for (const link of document.querySelectorAll('article a')) {
+  link.target = '_blank'
+  link.rel = 'noopener noreferrer'
+}
+function fromHash() {
+  const id = location.hash.slice(1)
+  if (cases.some(item => item.id === id)) select(id, false)
+}
+fromHash()
+window.addEventListener('hashchange', fromHash)
+</script>
+</body>
+</html>
