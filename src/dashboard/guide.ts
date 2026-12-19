@@ -18,7 +18,7 @@ export const guideHTML=String.raw`
       </li>
       <li>
         <h3>Zapisz decyzję i zaplanuj kolejny krok</h3>
-        <p>Rozwiń „Blokady kontaktu” na grafie, żeby sprawdzić, co wymaga uzupełnienia. Wybierz „Akceptuj sygnał” lub „Odrzuć”. Podaj swoje imię i powód decyzji. „Historia decyzji” pokazuje wcześniejsze oceny. Zapisanie decyzji nie wysyła maila.</p>
+        <p>Rozwiń „Blokady kontaktu” na grafie, żeby sprawdzić, co wymaga uzupełnienia. W tabeli lub briefie wybierz akceptację albo archiwizację. Sygnał możesz przywrócić w „Sygnały → Archiwum”. Podaj swoje imię i powód decyzji. „Historia decyzji” pokazuje wcześniejsze oceny. Zapisanie decyzji nie wysyła maila.</p>
         <p id="guide-followup">W briefie kliknij „Zaplanuj follow-up”. Ustaw datę i wpisz do 240 znaków, np. „Sprawdzić nowy regulamin”. W <a data-page="przypomnienia" href="#przypomnienia">przypomnieniach</a> możesz zmienić termin lub oznaczyć zadanie jako wykonane.</p>
       </li>
       <li>

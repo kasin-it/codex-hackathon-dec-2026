@@ -1,8 +1,8 @@
 export const signalHTML = `
 <section id="signal-panel" aria-labelledby="sygnaly">
   <div class="sig-heading">
-    <h2 id="sygnaly">Sygnały do akceptacji <span id="pending-count"></span></h2>
-    <span>Akceptacja dodaje lead bez wysyłki maila. Odrzucony sygnał możesz przywrócić.</span>
+    <h2 id="sygnaly"><span id="queue-title">Sygnały do akceptacji</span> <span id="pending-count"></span></h2>
+    <span>Akceptacja dodaje lead bez wysyłki maila. Zarchiwizowany sygnał możesz przywrócić w zakładce „Archiwum”.</span>
   </div>
   <div id="lanes" role="group" aria-label="Rodzaj sygnału"></div>
   <div class="sig-filters">
@@ -116,7 +116,7 @@ function comparePriority(a,b){
   const byId=id=>document.getElementById(id)
   const search=byId('search'), sort=byId('sort'), changed=byId('changed'), source=byId('signal-source')
   const tabs={all:'Wszystkie',mysli:'Myśli o dotacji',pm:'Rekrutacje',dostal:'Dofinansowanie',
-    niedostal:'Bez dotacji',alert:'Nowe nabory',monitor:'Obserwacja',rejected:'Odrzucone sygnały'}
+    niedostal:'Bez dotacji',alert:'Nowe nabory',monitor:'Obserwacja',rejected:'Archiwum'}
   const sources={all:'Wszystkie źródła',podcasts:'Podcasty',zynt:'Zynt',loopster:'Loopster',
     bettercontact:'BetterContact',contacts:'Z kontaktem',pilot:'Pilotaż'}
   const pageSize=8
@@ -199,7 +199,7 @@ function comparePriority(a,b){
     else{
       if(row.reasons?.includes('opt-out'))actions.append(el('span','','Rezygnacja z kontaktu'))
       else actions.append(decision(row,'accepted','Akceptuj'))
-      actions.append(decision(row,'rejected','Odrzuć'))
+      actions.append(decision(row,'rejected','Archiwizuj'))
     }
     const points=priorityBadge(row)
     const score=el('td','sig-score')
@@ -213,6 +213,8 @@ function comparePriority(a,b){
     return tr
   }
   function draw(){
+    byId('queue-title').textContent=tab==='rejected'?'Archiwum sygnałów':'Sygnały do akceptacji'
+    byId('pending-count').textContent='('+fmt(tab==='rejected'?rejected.length:pending.length)+')'
     const terms=normalize(search.value).split(/\s+/).filter(Boolean)
     const match=row=>(!changed.checked||row.changed)&&terms.every(term=>keywords(row).includes(term))
     const pool=pending.filter(match), archived=rejected.filter(match)
@@ -243,7 +245,7 @@ function comparePriority(a,b){
     const start=page*pageSize, visible=results.slice(start,start+pageSize)
     byId('results').replaceChildren(...visible.map(renderRow))
     byId('sig-empty').hidden=!!results.length
-    byId('sig-empty').textContent=tab==='rejected'?'Brak odrzuconych sygnałów w tym filtrze.':'Brak sygnałów do akceptacji w tym filtrze.'
+    byId('sig-empty').textContent=tab==='rejected'?'Brak zarchiwizowanych sygnałów w tym filtrze.':'Brak sygnałów do akceptacji w tym filtrze.'
     byId('sig-prev').disabled=page===0
     byId('sig-next').disabled=start+pageSize>=results.length
     byId('sig-range').textContent=results.length?fmt(start+1)+'–'+fmt(start+visible.length)+' z ':'Wyniki · '
@@ -293,7 +295,6 @@ function comparePriority(a,b){
     const denied=new Map((data.reviews||[]).filter(r=>r.decision==='rejected').map(r=>[r.key,r.revision]))
     rejected=data.rows.filter(row=>denied.has(row.key)&&denied.get(row.key)===row.revision)
     pilots=new Set(data.clients.filter(client=>client.pilot).map(client=>client.id))
-    byId('pending-count').textContent='('+fmt(pending.length)+')'
     draw()
   }
 })()

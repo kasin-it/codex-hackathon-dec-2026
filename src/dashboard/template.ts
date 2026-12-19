@@ -439,9 +439,12 @@ async function reviewSignal(row,decision){
     if(!data.hosted)localStorage.setItem(storage,JSON.stringify([...offlineReviews(),review]))
     reviews=next
     if(decision==='accepted')selectLead(row.key)
-    else if(main.dataset.view==='leady')navigate(pageURL('sygnaly'))
+    else if(main.dataset.view==='leady'){
+      selectedKey=null
+      navigate(pageURL('sygnaly'))
+    }
     else rebuild()
-    notify(({accepted:'Zapisano lead. Wiadomość nie została wysłana.',rejected:'Przeniesiono do odrzuconych.',pending:'Przywrócono sygnał do oceny.'})[decision])
+    notify(({accepted:'Zapisano lead. Wiadomość nie została wysłana.',rejected:'Przeniesiono sygnał do archiwum.',pending:'Przywrócono sygnał do oceny.'})[decision])
   }catch{notify('Nie udało się potwierdzić zapisu. Odśwież widok i sprawdź decyzję.')}
   finally{saving.delete(row.key)}
 }

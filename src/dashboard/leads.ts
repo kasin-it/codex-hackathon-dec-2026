@@ -220,7 +220,7 @@ export const leadJS=String.raw`
       }
       const review=reviews.get(row.key)
       if(review&&review.revision===row.revision&&review.decision!=='pending')
-        events.push({at:review.updatedAt,name:review.decision==='accepted'?'Akceptacja sygnału':'Odrzucenie sygnału',detail:(s||c).title})
+        events.push({at:review.updatedAt,name:review.decision==='accepted'?'Akceptacja sygnału':'Archiwizacja sygnału',detail:(s||c).title})
       if(row.attempted)events.push({at:'',name:'Próba kontaktu',detail:row.delivery==='accepted'?
         'Dostawca przyjął wiadomość. Doręczenie niepotwierdzone.':'Sprawdź wynik w rejestrze wysyłek przed ponownym kontaktem.'})
     }
@@ -284,12 +284,13 @@ export const leadJS=String.raw`
     }
     const approved=accepted.some(r=>r.key===row.key)
     const rejected=reviews.get(row.key)?.decision==='rejected'&&reviews.get(row.key).revision===row.revision
-    const stage=approved?'Zaakceptowany sygnał':rejected?'Odrzucony sygnał':'Podgląd sygnału'
+    const stage=approved?'Zaakceptowany sygnał':rejected?'Sygnał w archiwum':'Podgląd sygnału'
     const expired=s?.expires<=data.day||c?.deadline<=data.day||c?.opens>data.day
     const archived=row.lane==='monitor'&&s?.kind!=='context'&&s?.kind!=='reserve'
-    const hold=row.status==='hold'||row.reasons.length||row.attempted||blocked||pilot||data.stale||expired||archived
-    const discuss=!blocked&&!data.stale&&!expired&&!archived&&!pilot&&!row.attempted
-    const next=blocked||row.attempted?nextAction(row):
+    const hold=rejected||row.status==='hold'||row.reasons.length||row.attempted||blocked||pilot||data.stale||expired||archived
+    const discuss=!rejected&&!blocked&&!data.stale&&!expired&&!archived&&!pilot&&!row.attempted
+    const next=rejected?'Sygnał jest w archiwum. Przywróć go, aby ponownie ocenić.':
+      blocked||row.attempted?nextAction(row):
       data.stale?'Odśwież skan przed oceną sygnału.':
       pilot?'Pilotaż bez wysyłki. Sprawdź dopasowanie tylko na potrzeby testu.':
       expired?'Zweryfikuj termin i aktualny status w źródle.':
@@ -300,6 +301,9 @@ export const leadJS=String.raw`
     title.id='brief'
     const summary=join([pilot&&'Pilotaż',row.nip&&'NIP '+row.nip,...unique(profiles.map(p=>p.region))])
     const top=part('header','wf-row',part('div','',part('div','wf-caption','Brief dla SDR · '+stage),title,summary&&note(summary)),chips(row,hold))
+    const change=rejected?action('Przywróć sygnał','leadReturn',()=>reviewSignal(row,'pending'),true):
+      action('Archiwizuj sygnał','leadArchive',()=>reviewSignal(row,'rejected'))
+    top.append(change)
     const priority=part('div','wf-priority',part('strong','','Punktacja'),priorityBadge(row),
       part('span','',(row.score?.reasons||[]).join(' • ')))
     const scope=unique([...profiles.flatMap(p=>p.topics||[]),...group.flatMap(r=>r.signal?.topics||[])])
@@ -340,7 +344,7 @@ export const leadJS=String.raw`
     if(row.attempted)conditions.push('Odnotowano próbę kontaktu.')
     if(conditions.length)checks.append(part('div','wf-sub',part('h4','','Warunki kontaktu'),...conditions.map(c=>part('p','',c))))
     const grid=part('div','wf-grid',about,why,details,contact,checks)
-    if(discuss&&!rejected&&row.preparation){
+    if(discuss&&row.preparation){
       const {brief,sources}=row.preparation
       const context=block('Propozycja rozmowy · GPT-6 Luna',part('p','',brief))
       for(const item of sources)context.append(part('p','wf-note',link(item.url,item.title),' · '+item.source+' · '+day(item.date)))
@@ -364,11 +368,10 @@ export const leadJS=String.raw`
     if(row.mail&&!rejected)footer.append(related('szkice','Zobacz szkic maila',approved))
     const undo=()=>reviewSignal(row,'pending')
     if(approved)footer.append(crm,action('Cofnij akceptację','leadReturn',undo))
-    else if(!rejected&&row.reasons.includes('opt-out'))footer.append(crm)
-    else footer.append(rejected?action('Przywróć sygnał','leadReturn',undo,true):
-      action('Akceptuj sygnał','leadAccept',()=>reviewSignal(row,'accepted'),true),crm)
+    else if(rejected||row.reasons.includes('opt-out'))footer.append(crm)
+    else footer.append(action('Akceptuj sygnał','leadAccept',()=>reviewSignal(row,'accepted'),true),crm)
     record.dataset.key=row.key
-    record.replaceChildren(top,priority,...(approved&&!blocked?[sales.editor(row)]:[]),grid,followup,footer)
+    record.replaceChildren(top,priority,...(approved&&!blocked?[sales.editor(row)]:[]),grid,...(rejected?[]:[followup]),footer)
     byId('leadStage').textContent=stage
     history(group,reviews)
     enableCopy([row.org,summary,stage,hold?'Kontakt wstrzymany':'Wymagana ręczna weryfikacja',

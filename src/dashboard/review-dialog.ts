@@ -34,7 +34,7 @@ export const reviewCSS=`
 `
 
 export const reviewJS=String.raw`
-const reviewNames={accepted:'Akceptacja sygnału',rejected:'Odrzucenie sygnału',pending:'Przywrócenie do oceny'}
+const reviewNames={accepted:'Akceptacja sygnału',rejected:'Archiwizacja sygnału',pending:'Przywrócenie do oceny'}
 const offlineReviews=()=>JSON.parse(localStorage.getItem(storage)||'[]')
 function reviewDetails(row,decision){
   const dialog=$('reviewDialog'),form=$('reviewForm'),actor=$('reviewActor'),reason=$('reviewReason')

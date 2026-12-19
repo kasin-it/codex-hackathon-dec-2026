@@ -1,6 +1,8 @@
 # Dashboard review history
 
-When accepting, rejecting or returning a signal for review, enter a reviewer name or identifier and a reason. Expand **Historia decyzji** in the decision dialog to see previous decisions across revisions, newest first. Cancel or press Escape to leave the decision unchanged. Reviewing a lead never sends a message or authorizes delivery.
+Choose **Archiwizuj** in the signal table or **Archiwizuj sygnał** at the top of a brief, including one already accepted. The signal leaves the active queue, accepted leads and draft list. Use **Sygnały → Archiwum → Przywróć** to return it to the review queue. Previous rejections appear in the same archive. The API still stores `rejected` for this revision. A new revision needs a fresh review. Existing reminders and sales history are preserved.
+
+When accepting, archiving or returning a signal for review, enter a reviewer name or identifier and a reason. Expand **Historia decyzji** in the decision dialog to see previous decisions across revisions, newest first. Cancel or press Escape to leave the decision unchanged. Reviewing a lead never sends a message or authorizes delivery.
 
 **Reviewer names are self-reported.** The hosted dashboard authenticates access with a shared password. The loopback server checks the host. Neither verifies individual identity. Anyone with dashboard access can read the reasons, so keep secrets and personal contact data out of them.
 
