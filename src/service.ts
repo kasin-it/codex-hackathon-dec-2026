@@ -49,6 +49,7 @@ function brief(row:Lead) {
     key:row.key, revision:row.revision, org:row.org.slice(0,160),
     lane:row.lane, kind:row.signal?.kind, status:row.status, action:row.action,
     pilot:row.client?.pilot,
+    contactCandidates:row.reasons.includes('opt-out')?0:row.directory.length,
     eventDate:row.signal?.at, deadline:row.call?.deadline, partnerCutoff:row.signal?.kind==='intent'?row.signal.expires:undefined,
     jobDeadline:row.signal?.kind==='context'?row.signal.expires:undefined,
   }
@@ -75,6 +76,9 @@ function list(rows:Lead[], query='') {
   const lanes = ['award','retry','intent','alert','monitor']
   const matches = lanes.includes(term)
     ? rows.filter(row=>row.lane===term)
+    : term==='jobs'?rows.filter(row=>row.signal?.id.startsWith('job:')||row.signal?.url.startsWith('https://bldg.pl/kariera/'))
+    : term==='podcasts'?rows.filter(row=>row.signal?.id.startsWith('podcast:'))
+    : term==='contacts'?rows.filter(row=>row.directory.length&&!row.reasons.includes('opt-out'))
     : rows.filter(row=>[row.org,row.signal?.applicationId,row.signal?.title,row.call?.title,row.key]
       .some(value=>value?.toLowerCase().includes(term)))
   // Show authorized reviews ahead of research-only prospects, then order by urgency.

@@ -1,3 +1,4 @@
+import { waterflowLogo } from '../../src/dashboard/logo.ts'
 import { scrypt, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
 import { SignJWT, jwtVerify } from 'jose'
@@ -15,12 +16,15 @@ export function loginForm(error=false){
   return html(`<!doctype html><html lang="pl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'">
   <title>Waterflow · Panel zespołu</title>
-  <style>*{box-sizing:border-box}body{margin:0;min-height:100dvh;display:grid;place-items:center;background:#f4f7fb;color:#172d48;font:16px/1.5 system-ui}
-  main{width:min(380px,90vw)}b{color:#1355be;font-size:22px;letter-spacing:-.7px}h1{font-size:30px;letter-spacing:-1px;margin:26px 0 16px}
-  label{font-size:14px}input,button{display:block;width:100%;border-radius:8px;padding:13px;font:inherit;border:1px solid #bdcce0;margin:6px 0 15px}
-  button{cursor:pointer;background:#1355be;color:white;border:0;font-weight:600}p{color:#99333b;font-size:14px}</style>
-  <main><b>≋ Waterflow</b><h1>Panel zespołu</h1>
-  <form method="post" action="/dashboard/login"><label>Hasło do panelu<input required maxlength="256" type="password" name="password" autocomplete="current-password"></label>
+  <style>*{box-sizing:border-box}body{margin:0;min-height:100dvh;display:grid;place-items:center;
+    background:radial-gradient(ellipse at 30% 0%,#17324d,#0a131d 75%);color:#0d1824;font:16px/1.5 system-ui}
+  main{width:min(390px,90vw)}svg{display:block;width:178px;margin:0 auto 32px}
+  form{padding:32px;background:white;border-radius:20px}h1{font-size:26px;letter-spacing:-.7px;margin:0 0 20px}
+  label{font-size:14px}input,button{display:block;width:100%;border-radius:8px;padding:13px;font:inherit;border:1px solid #bdcce0;margin:6px 0 18px}
+  button{cursor:pointer;background:#5bc9dd;color:#0a131d;border:0;font-weight:650;margin-bottom:0}button:hover{background:#68e3e9}
+  :focus-visible{outline:3px solid #2b6db5;outline-offset:3px}p{color:#99333b;font-size:14px}</style>
+  <main>${waterflowLogo}
+  <form method="post" action="/dashboard/login"><h1>Panel zespołu</h1><label>Hasło do panelu<input required maxlength="256" type="password" name="password" autocomplete="current-password"></label>
   ${error?'<p role="alert">Nie udało się zalogować. Sprawdź hasło.</p>':''}<button>Otwórz panel</button></form></main></html>`,error?401:200)
 }
 

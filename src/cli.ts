@@ -67,6 +67,13 @@ async function scan(mode:Batch['mode']){
   const input=mode==='demo'?loadInput('fixtures/demo.json'):settings()
   const day=mode==='demo'?'2026-12-19':warsawDay()
   const {data,failed,counts,contacts,warnings}=mode==='live'?await collect(input,process.env.WATERFLOW_ARCHIVE_AUDIO!=='0'):{data:input,failed:[],counts:{},contacts:directory(),warnings:[]}
+  if(mode==='live' && process.env.WATERFLOW_ARCHIVE_AUDIO!=='0' && !process.env.VERCEL &&
+    (process.env.WATERFLOW_WHISPER_MODEL||existsSync(join(root,'models','ggml-base.bin')))){
+    try{
+      const {transcribeLocal}=await import('./transcribe-local.ts')
+      await transcribeLocal(root)
+    }catch{warnings.push('podcasts.transcription')}
+  }
   const rows=buildQueue(data,contacts,day)
   const target=mode==='demo'?join(root,'demo.json'):file
   const previous=existsSync(target)?JSON.parse(readFileSync(target,'utf8')) as Batch:undefined

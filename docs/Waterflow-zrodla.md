@@ -1,6 +1,6 @@
 # Waterflow · źródła sygnałów poza Zynt
 
-Skan z **2026-12-19** o 14:30:18 czasu warszawskiego. Liczba zgłoszonych błędów źródeł — **0**.
+Skan z **2026-12-19** o 14:34:28 czasu warszawskiego. Liczba zgłoszonych błędów źródeł — **0**.
 
 Wyniki obejmują tylko wskazane dokumenty i strony. Liczymy rekordy przed łączeniem wniosków z umowami. Jedna organizacja może wystąpić wielokrotnie.
 

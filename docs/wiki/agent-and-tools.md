@@ -10,6 +10,8 @@ On 19 December 2026 the [tool assessment](../Waterflow-tools.md) prioritized Zyn
 
 On 19 December 2026 the owner authorized connecting [the hackathon repository](https://github.com/kasin-it/codex-hackathon-dec-2026) to [waterflow-gtm](https://vercel.com/kcpis-projects/waterflow-gtm) and deploying from `main`. Vercel builds `agent/` with access to the shared source and installs both lockfiles. OpenAI BYOK was verified with a synthetic Gateway request.
 
-The hackathon environments share a free Frankfurt Neon database and a private Frankfurt Blob store. The agent uses distinct workspace names (`waterflow-dev`, `waterflow-prod`) and signing keys. These workspaces share storage credentials. Separate resources are needed for teams that do not trust each other. Preview deployments have no storage credentials. Scheduled scans and delivery remain disabled.
+The hackathon environments share a free Frankfurt Neon database and a private Frankfurt Blob store. The agent uses distinct workspace names (`waterflow-dev`, `waterflow-prod`) and signing keys. These workspaces share storage credentials. Separate resources are needed for teams that do not trust each other. Preview deployments have no storage credentials.
+
+On 19 December 2026 the owner requested recurring scans and a dashboard synchronized with the agent. The production watchlist runs weekdays at 08:00 Europe/Warsaw. The [read-only dashboard](https://waterflow-gtm.vercel.app/dashboard) displays the latest saved agent snapshot. Scheduled runs collect public directory contacts and published podcast evidence. Full audio archives and automatic subtitles stay local. Paid contact lookups and email delivery remain separate manual actions.
 
 [Decision log](index.md) · [Four grant paths](grant-paths.md) · [Contact and delivery](outreach.md)
