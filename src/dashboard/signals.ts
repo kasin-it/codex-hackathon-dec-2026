@@ -1,7 +1,7 @@
 export const signalHTML = `
 <section id="signal-panel" aria-labelledby="sygnaly">
   <div class="sig-heading">
-    <h2 id="sygnaly">1 · Sygnały do akceptacji <span id="pending-count"></span></h2>
+    <h2 id="sygnaly">Sygnały do akceptacji <span id="pending-count"></span></h2>
     <span>Akceptacja dodaje lead bez wysyłki maila. Odrzucony sygnał możesz przywrócić.</span>
   </div>
   <div id="lanes" role="group" aria-label="Rodzaj sygnału"></div>
@@ -251,7 +251,15 @@ export const signalJS = String.raw`
   window.setSignalFilter=id=>{
     const alias={intent:'mysli',jobs:'pm',award:'dostal',retry:'niedostal'}
     reset(alias[id]||id)
-    scroll()
+  }
+  window.queueState=()=>({page,tab,search:search.value,sort:sort.value,source:source.value,changed:changed.checked})
+  window.restoreQueue=state=>{
+    page=state.page
+    tab=state.tab
+    search.value=state.search
+    sort.value=state.sort
+    source.value=state.source
+    changed.checked=state.changed
   }
   window.renderSignals=(pendingRows,data)=>{
     pending=pendingRows

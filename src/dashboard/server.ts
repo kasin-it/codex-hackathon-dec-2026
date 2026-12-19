@@ -12,6 +12,8 @@ const file=resolve(root,'dashboard.html')
 const mirror=process.env.WATERFLOW_MIRROR==='1'
 const port=Number(process.env.WATERFLOW_PORT||3030)
 const hosts=new Set(['127.0.0.1:'+port,'localhost:'+port])
+const pages=new Set(['/','/dashboard','/dashboard/sygnaly','/dashboard/leady','/dashboard/crm',
+  '/dashboard/szkice','/dashboard/narzedzia','/dashboard/instrukcja'])
 const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff',
   'X-Frame-Options':'DENY','Cross-Origin-Resource-Policy':'same-origin','Referrer-Policy':'no-referrer'}
 const server=createServer(async(req,res)=>{
@@ -37,13 +39,13 @@ const server=createServer(async(req,res)=>{
       const version=mirror?await (await import('../storage.ts')).latestVersion():statSync(file).mtimeMs
       return reply(200,JSON.stringify({version,activity,day:warsawDay()}),'application/json')
     }
-    if(req.url!=='/'&&req.url!=='/dashboard')return reply(404,'Not found')
+    if(!pages.has(req.url?.split('?',1)[0]??''))return reply(404,'Not found')
     if(mirror){
       const {dashboardQueue}=await import('../service.ts')
       const {dashboardData,renderDashboard}=await import('./render.ts')
       const batch=await dashboardQueue()
       if(!batch)return reply(503,'Oczekiwanie na pierwszy skan')
-      const view={...dashboardData(batch,false),localVersion:batch.created}
+      const view={...dashboardData(batch,false,undefined,true),localVersion:batch.created}
       return reply(200,renderDashboard(view,true),'text/html')
     }
     const version=statSync(file).mtimeMs

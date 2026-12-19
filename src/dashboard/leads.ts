@@ -3,7 +3,7 @@ import { guides } from '../sdr-brief.ts'
 export const leadHTML=String.raw`
 <section class="wf-lead" aria-labelledby="leady">
   <div class="wf-heading">
-    <h2 id="leady">2 · Leady <span id="leadCount"></span></h2>
+    <h2 id="leady">Leady <span id="leadCount"></span></h2>
     <span>Wybierz lead, żeby zobaczyć brief dla SDR</span>
   </div>
   <div class="wf-layout">
@@ -13,12 +13,13 @@ export const leadHTML=String.raw`
 </section>
 <section class="wf-lead" aria-labelledby="crm">
   <div class="wf-heading">
-    <h2 id="crm">3 · CRM i historia sygnałów</h2>
+    <h2 id="crm">CRM i historia sygnałów</h2>
     <span>Akceptacja sygnału nie wysyła wiadomości</span>
   </div>
   <div class="wf-layout">
     <div class="wf-box wf-manual">
       <div class="wf-row"><strong>Przekazanie do CRM</strong><span class="wf-tag">Ręcznie</span></div>
+      <p><a data-page="leady">Wróć do briefu</a> · <a data-page="sygnaly">Wybierz sygnał</a></p>
       <p>Skopiuj brief do rekordu organizacji w swoim CRM. Zawiera źródła, status kontaktu i kolejny krok dla SDR.</p>
       <button id="leadCopy" class="wf-button" type="button" disabled>Kopiuj brief</button>
       <span id="leadCopyResult" role="status"></span>
@@ -235,13 +236,15 @@ export const leadJS=String.raw`
 
   window.renderLeads=(accepted,selectedKey,data)=>{
     const reviews=new Map((data.reviews||[]).map(r=>[r.key,r]))
-    const row=data.rows.find(r=>r.key===selectedKey)||accepted[0]||data.rows.find(r=>reviews.get(r.key)?.decision!=='rejected')
+    const row=selectedKey?data.rows.find(r=>r.key===selectedKey):accepted[0]
     const record=byId('record')
     leadList(accepted,row,data.stale)
     byId('crmrec').textContent=row?.org||'Brak organizacji'
     byId('leadStage').textContent=''
     if(!row){
-      record.replaceChildren(part('h3','wf-manual','Brak sygnałów do sprawdzenia'))
+      const back=part('a','wf-button','Otwórz sygnały')
+      back.dataset.page='sygnaly'
+      record.replaceChildren(part('h3','wf-manual',selectedKey?'Sygnał niedostępny w tym skanie':'Wybierz pierwszy sygnał do oceny'),part('div','wf-foot',back))
       record.firstChild.id='brief'
       delete record.dataset.key
       history([],new Map())
@@ -321,9 +324,16 @@ export const leadJS=String.raw`
       part('p','','Propozycja pilotażu · 20 minut rozmowy o obecnym procesie i wspólny test Waterflow na jednym projekcie.'))))
 
     const footer=part('div','wf-foot',part('div','wf-next '+(hold?'wf-warn':'wf-good'),part('strong','','Następny krok'),part('div','',next)))
-    const crm=Object.assign(part('a','wf-button'+(approved?' wf-primary':''),'Historia i CRM'),{href:'#crm'})
+    function related(page,label,primary=false){
+      const a=part('a','wf-button'+(primary?' wf-primary':''),label)
+      a.dataset.page=page
+      a.dataset.key=row.key
+      return a
+    }
+    const crm=related('crm','Historia i CRM')
+    if(row.mail&&!rejected)footer.append(related('szkice','Zobacz szkic maila',approved))
     const undo=()=>reviewSignal(row,'pending')
-    if(approved)footer.append(crm,action('Do sygnałów','leadReturn',undo))
+    if(approved)footer.append(crm,action('Cofnij akceptację','leadReturn',undo))
     else if(!rejected&&row.reasons.includes('opt-out'))footer.append(crm)
     else footer.append(rejected?action('Przywróć sygnał','leadReturn',undo,true):
       action('Akceptuj sygnał','leadAccept',()=>reviewSignal(row,'accepted'),true),crm)
@@ -332,7 +342,7 @@ export const leadJS=String.raw`
     byId('leadStage').textContent=stage
     history(group,reviews)
     enableCopy([row.org,summary,stage,hold?'Kontakt wstrzymany':'Wymagana ręczna weryfikacja',
-      ...[...grid.children].map(section=>section.innerText),next,...[...grid.querySelectorAll('a')].map(a=>a.href)].filter(Boolean).join('\n\n'))
+      ...[...grid.children].map(section=>[...section.querySelectorAll('h4,dt,dd,p,strong,a')].filter(n=>!n.parentElement.closest('p,dd')).map(n=>n.textContent).join('\n')),next,...[...grid.querySelectorAll('a')].map(a=>a.href)].filter(Boolean).join('\n\n'))
   }
 })()
 `

@@ -10,55 +10,45 @@ export const mapHTML=`
 <section id="flow" aria-labelledby="pipeline">
   <div class="flow-top">
     <h2 id="pipeline">Pipeline GTM · od publicznego sygnału do klienta, który poleca</h2>
-    <button id="fold" aria-expanded="true" aria-controls="funnel">Zwiń schemat ▴</button>
+    <a data-page="instrukcja" class="flow-help">Jak zacząć? →</a>
   </div>
   <p>Wybierz typ sygnału, żeby otworzyć kolejkę SDR. Liczniki pokazują sygnały, które czekają na ocenę.</p>
   <div id="funnel">
-    <a class="tile public" href="#narzedzia">
+    <a class="tile public" data-page="narzedzia">
       <b>Źródła publiczne</b>
       <span>Decyzje grantowe i umowy · nabory partnerów · oferty pracy · podcasty · publikacje organizacji · nowe konkursy</span>
       <span class="go">→ Narzędzia i źródła</span>
     </a>
     <div class="triggers">
       ${triggers.map(([id,label,note,border,bg,fg])=>`
-      <div>${down}<a href="#sygnaly" class="tile" data-filter="${id}" style="border-color:${border};background:${bg};color:${fg}">
+      <div>${down}<a data-page="sygnaly" class="tile" data-filter="${id}" style="border-color:${border};background:${bg};color:${fg}">
         <b>${label}</b><span>${note} · <strong id="n-${id}"></strong></span>
         <span class="go">→ Sygnały</span></a></div>`).join('')}
     </div>
     <div class="join" aria-hidden="true"></div>
     ${down}
     <div class="step">
-      <a class="tile center" href="#leady"><b>Kwalifikacja do ICP</b>
+      <a class="tile center" data-page="leady"><b>Kwalifikacja do ICP</b>
         <span id="qualified"></span><span class="go">→ Leady i brief SDR</span></a>
-      <a href="#sygnaly" data-filter="alert" class="tile side right"><b>Nowe nabory</b>
+      <a data-page="sygnaly" data-filter="alert" class="tile side right"><b>Nowe nabory</b>
         <span>Dopasowania do profili · <strong id="n-alert"></strong></span><span class="go">→ Dopasowania</span></a>
     </div>
     ${down}
     <div class="step">
-      <a class="tile side left" href="#sygnaly" data-filter="monitor"><b>Monitoring</b>
+      <a class="tile side left" data-page="sygnaly" data-filter="monitor"><b>Monitoring</b>
         <span>Wymagają potwierdzenia · <strong id="n-monitor"></strong></span><span class="go">→ Obserwacja</span></a>
-      <a class="tile center" href="#brief"><b>Pierwszy kontakt</b>
-        <span>Sprawdź osobę, rolę i zgodę. Przygotuj zaproszenie do pilotażu.</span><span class="go">→ Brief i zaproszenie</span></a>
-      <a class="tile side right" href="#sygnaly" data-filter="contacts"><b>Kontakty</b>
+      <a class="tile center" data-page="szkice"><b>Pierwszy kontakt</b>
+        <span>Sprawdź propozycję wiadomości przed kontaktem.</span><span class="go">→ Szkice maili</span></a>
+      <a class="tile side right" data-page="sygnaly" data-filter="contacts"><b>Kontakty</b>
         <span id="with-contact"></span><span class="go">→ Sygnały z kontaktem</span></a>
     </div>
     ${down}
-    <div class="step">
-      <a class="tile center" href="#crm"><b>Rozmowa discovery</b>
-        <span>Ustal problem, właściciela projektu i osobę decyzyjną.</span><span class="go">→ Historia kontaktu</span></a>
-      <span class="phase">Etap 1–2 · problem</span>
-    </div>
-    ${down}
-    <div class="step">
-      <a class="tile center partner" href="#crm"><b>Design partner</b>
-        <span>Wczesny dostęp i wspólny test na projekcie grantowym</span><span class="go">→ CRM</span></a>
-      <span class="phase">Etap 3–4 · wybór i umowa</span>
-    </div>
-    ${down}
-    <div class="step">
-      <a class="tile center" href="#crm"><b>Klient, który poleca</b>
-        <span>Polecenia i opis efektów wdrożenia</span><span class="go">→ CRM</span></a>
-      <span class="phase">Etap 5 · polecenia</span>
+    <div class="milestones">
+      <a class="tile" data-page="crm"><b>Rozmowa discovery</b><span>Ustal problem i osoby decyzyjne.</span><span class="go">→ Historia kontaktu</span></a>
+      <span aria-hidden="true">→</span>
+      <a class="tile partner" data-page="crm"><b>Design partner</b><span>Zaplanuj test na jednym projekcie.</span><span class="go">→ CRM</span></a>
+      <span aria-hidden="true">→</span>
+      <a class="tile" data-page="crm"><b>Klient, który poleca</b><span>Spisz efekty i poproś o polecenie.</span><span class="go">→ CRM</span></a>
     </div>
     <p>Akceptacja zapisuje lead do pracy SDR. Kolejne etapy pokazują plan rozmów z klientem.</p>
   </div>
@@ -66,7 +56,7 @@ export const mapHTML=`
 export const mapCSS=`
 #flow{background:white;border:1px solid #E5E7EB;border-radius:12px;padding:24px}
 .flow-top{display:flex;align-items:baseline;gap:12px;justify-content:space-between}
-#fold{font:600 12px Inter,sans-serif;cursor:pointer;color:#0B5FD6;background:transparent;border:0;padding:4px;flex-shrink:0}
+.flow-help{font:600 12px Inter,sans-serif;cursor:pointer;color:#0B5FD6;background:transparent;border:0;padding:4px;flex-shrink:0}
 #pipeline{margin:0;font-size:18px;font-weight:700}
 #flow p{margin:4px 0 20px;font-size:13px;color:#4B5563;line-height:1.5}
 #flow:has([hidden])>p{margin-bottom:0}
@@ -94,7 +84,23 @@ export const mapCSS=`
 #funnel .left{grid-area:1/1;border-style:dashed;background:#F9FAFB;margin:0 10px 0 0}
 #funnel .side:before{position:absolute;content:"←";color:#9CA3AF;font-size:16px;right:calc(100% + 4px);top:calc(50% - 10px)}
 #funnel .left:before{left:calc(100% + 4px);right:auto;content:"→"}
+#funnel .milestones{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;align-items:center;gap:10px}
+#funnel .milestones>a{height:100%}
+#funnel .milestones>span{font-size:18px;color:#9CA3AF}
+@media(min-width:821px) and (max-height:940px){
+  main[data-view=flow]{padding-block:12px}
+  #flow{padding:14px 20px}
+  #flow p{margin:4px 0 10px}
+  #funnel .tile,#funnel .side{padding:6px 10px}
+  #funnel .go{margin-top:2px}
+  #funnel .down{line-height:16px}
+  #funnel .join{height:8px}
+  #funnel p{margin:8px 0 0}
+}
 @media(max-width:820px){
+  #funnel .milestones{grid-template-columns:1fr;gap:3px}
+  #funnel .milestones>span{transform:rotate(90deg)}
+
   #flow{padding:16px}.flow-top{flex-wrap:wrap;gap:5px}
   .triggers,#funnel .step{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .triggers{row-gap:0}

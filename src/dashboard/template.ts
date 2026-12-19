@@ -1,3 +1,6 @@
+import { guideHTML, guideCSS, guideJS } from './guide.ts'
+import { navHTML, navCSS, navigationJS } from './navigation.ts'
+import { mailHTML, mailCSS, mailJS } from './mail.ts'
 import { inter } from './inter.ts'
 import { mapHTML, mapCSS } from './pipeline-map.ts'
 import { signalHTML, signalCSS, signalJS } from './signals.ts'
@@ -81,6 +84,9 @@ main>section{min-width:0}
 #scanHint:empty{display:none}
 .sources summary,.logout,#refresh{display:flex;align-items:center;gap:6px;border-radius:8px;font:600 13px Inter,sans-serif;height:40px;padding:0 12px;color:var(--ink);border:1px solid #D1D5DB;background:#fff}
 .sources summary:hover,.logout:hover,.sources[open] summary{background:#F4F5F7}
+#lastCheck{font-size:11px;color:#4B5563}
+#lastCheck:before{content:'';display:inline-block;width:6px;height:6px;margin-right:5px;border-radius:50%;background:#16803c}
+#lastCheck[data-error=true]:before{background:#B45309}
 #refresh{color:white;background:var(--blue);border-color:var(--blue)}
 #refresh:hover{background:#0848A6}
 #refresh[aria-busy=true]{opacity:.72}
@@ -99,6 +105,9 @@ main>section{min-width:0}
   .sourceSheet{position:fixed;top:10vh;max-height:80dvh;padding:14px}
   .sourceSheet h2{font-size:17px}
 }
+${navCSS}
+${guideCSS}
+${mailCSS}
 ${mapCSS}
 ${signalCSS}
 ${leadCSS}
@@ -139,8 +148,9 @@ ${vendorCSS}
       </div>
     </details>
 
+  <span id="lastCheck" hidden></span>
   <button id="refresh" title="Pobierz ostatnie zapisane wyniki" hidden>Odśwież</button>
-</div></header>
+</div>${navHTML}</header>
 <p id="banner" role="status" hidden></p>
 <p id="reviewError" role="alert" hidden></p>
 <div id="reviewMessage" role="status" hidden></div>
@@ -148,7 +158,9 @@ ${vendorCSS}
 ${mapHTML}
 ${signalHTML}
 ${leadHTML}
+${mailHTML}
 ${vendorHTML}
+${guideHTML}
 </main>
 <script type="application/json" id="waterflow-data">__WATERFLOW_DATA__</script>
 <script>
@@ -346,6 +358,9 @@ function signalLabel(row){
 ${signalJS}
 ${leadJS}
 ${vendorJS}
+${guideJS}
+${mailJS}
+${navigationJS}
 
 let accepted=[],selectedKey=null,reviews=[],messageTimer,epoch=0
 const saving=new Set()
@@ -362,20 +377,17 @@ function rebuild(){
   const decisions=new Map(data.reviews.map(r=>[r.key,r.decision]))
   const pending=rows.filter(row=>!['accepted','rejected'].includes(decisions.get(row.key)))
   accepted=rows.filter(row=>decisions.get(row.key)==='accepted')
-  if(!revisions.has(selectedKey))selectedKey=null
   $('summary').textContent=fmt(rows.length)+' sygnałów · organizacje: '+fmt(new Set(rows.map(r=>r.orgKey||r.org)).size)+' · źródła: '+fmt(new Set(rows.map(sourceLabel)).size)
   for(const id of ['mysli','pm','dostal','niedostal','monitor','alert']){
     $('n-'+id).textContent=fmt(pending.filter(r=>signalType(r)===id).length)
   }
   $('qualified').textContent='Do oceny · '+fmt(pending.length)+'   /   Zaakceptowane sygnały · '+fmt(accepted.length)
   $('with-contact').textContent='Z kontaktem · '+fmt(pending.filter(r=>belongs(r,'contacts')).length)
-  renderSignals(pending,data)
-  renderLeads(accepted,selectedKey,data)
-}
-function selectLead(key){
-  selectedKey=key
-  renderLeads(accepted,key,data)
-  $('leady').scrollIntoView()
+  if(main.dataset.view==='sygnaly')renderSignals(pending,data)
+  if(['leady','crm'].includes(main.dataset.view))renderLeads(accepted,selectedKey,data)
+  if(main.dataset.view==='instrukcja')renderGuide(pending,data)
+  if(main.dataset.view==='szkice')renderMail(accepted,pending,selectedKey,data)
+  updateLinks()
 }
 async function syncReviews(){
   if(saving.size)return
@@ -418,24 +430,16 @@ async function reviewSignal(row,decision){
     const next=[...reviews.filter(r=>r.key!==row.key),review]
     if(!data.hosted)localStorage.setItem(storage,JSON.stringify(next))
     reviews=next
-    selectedKey=decision==='accepted'?row.key:selectedKey===row.key?null:selectedKey
-    rebuild()
-    if(decision==='accepted')$('leady').scrollIntoView()
+    if(decision==='accepted')selectLead(row.key)
+    else if(main.dataset.view==='leady')navigate(pageURL('sygnaly'))
+    else rebuild()
     notify(({accepted:'Zapisano lead. Wiadomość nie została wysłana.',rejected:'Przeniesiono do odrzuconych.',pending:'Przywrócono sygnał do oceny.'})[decision])
   }catch{notify('Nie udało się potwierdzić zapisu. Odśwież widok i sprawdź decyzję.')}
   finally{saving.delete(row.key)}
 }
 function completeScan(run){
   showActivity(run)
-  renderVendors(data,run)
-}
-$('fold').onclick=()=>{
-  const hidden=$('funnel').hidden=!$('funnel').hidden
-  $('fold').textContent=hidden?'Rozwiń schemat ▾':'Zwiń schemat ▴'
-  $('fold').setAttribute('aria-expanded',String(!hidden))
-}
-for(const link of document.querySelectorAll('#flow [data-filter]')){
-  link.onclick=e=>{e.preventDefault();setSignalFilter(link.dataset.filter)}
+  if(main.dataset.view==='narzedzia')renderVendors(data,run)
 }
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&sourceMenu.open){
@@ -444,7 +448,7 @@ document.addEventListener('keydown',e=>{
   }
 })
 savedResults()
-rebuild()
+route({initial:true})
 completeScan(activity)
 syncReviews()
 
@@ -491,10 +495,14 @@ if(data.hosted){
       if(changed&&current.activity?.state!=='running')await loadResults()
       completeScan(current.activity)
       await syncReviews()
+      $('lastCheck').dataset.error='false'
+      $('lastCheck').textContent='Sprawdzono '+clock(Date.now(),true)
       $('checkStatus').dataset.error='false'
       $('checkStatus').textContent='Sprawdzono o '+clock(Date.now(),true)+' czasu polskiego'
       if($('banner').dataset.offline)showWarnings()
     }catch{
+      $('lastCheck').dataset.error='true'
+      $('lastCheck').textContent='Brak połączenia'
       $('checkStatus').dataset.error='true'
       $('checkStatus').textContent='Brak połączenia. Widoczny jest ostatni znany stan.'
       showWarnings(true)
@@ -504,6 +512,9 @@ if(data.hosted){
       schedule()
     }
   }
+  $('lastCheck').hidden=false
+  $('lastCheck').textContent='Auto · '+(activity?.state==='running'?5:data.localVersion?10:30)+' s'
+  $('lastCheck').title='Widoczna karta sprawdza aktualizacje co '+(data.localVersion?10:30)+' s, a w trakcie skanu co 5 s.'
   $('refresh').hidden=false
   $('refresh').prepend(icon('refresh'))
   $('refresh').onclick=async()=>{

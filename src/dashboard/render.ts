@@ -1,3 +1,4 @@
+import { previewMail } from './mail-copy.ts'
 import { scenarioOf } from '../sdr-brief.ts'
 import { organizationRows } from './organizations.ts'
 import { vendorConfig, vendorCounts } from './vendors.ts'
@@ -27,7 +28,7 @@ export function dashboardActivity(activity?:DashboardActivity) {
 
 // Deliberately project only fields needed by the viewer. Client IDs can be
 // emails. Replace them with document-local handles before embedding the data.
-export function dashboardData(batch:Queue, outdated:boolean, attempted?:(row:Lead)=>boolean) {
+export function dashboardData(batch:Queue, outdated:boolean, attempted?:(row:Lead)=>boolean, includePreviews=false) {
   const handles=new Map(batch.data.clients.map((p,i)=>[p.id,'profile-'+i]))
   const changed=new Set(batch.changedKeys)
   return {
@@ -41,6 +42,7 @@ export function dashboardData(batch:Queue, outdated:boolean, attempted?:(row:Lea
     rows:organizationRows(batch.rows,batch.data.clients).map(({row,orgKey,nip,ambiguous,contacts,client})=>{
       const {key,lane,org,signal,call,matchedTopics,action,status,reasons}=row
       return {key,revision:row.revision,scenario:scenarioOf(row),lane,org,orgKey,nip,ambiguous,signal,call,matchedTopics,action,status,reasons,
+        mail:includePreviews&&!ambiguous?previewMail(row)??undefined:undefined,
         clientId:client && handles.get(client.id), changed:changed.has(key),
         attempted:attempted?.(row)??false, contacts}
     })

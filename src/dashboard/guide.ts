@@ -1,0 +1,103 @@
+export const guideHTML=String.raw`
+<section class="sdr-guide" aria-labelledby="instrukcja">
+  <h2 id="instrukcja">Od sygnału do briefu SDR</h2>
+  <div class="guide-grid">
+    <ol>
+      <li>
+        <h3>Wybierz sygnał na grafie</h3>
+        <p>Na <a data-page="flow" href="#flow">grafie</a> kliknij „Nie dostał dotacji”. Otworzy się kolejka z filtrem „Bez dotacji”.</p>
+        <a class="guide-start" data-page="sygnaly" data-filter="niedostal" href="#sygnaly">Otwórz sygnały bez dotacji →</a>
+      </li>
+      <li>
+        <h3>Znajdź wniosek</h3>
+        <p>Wpisz w wyszukiwarce <strong id="guide-query">nazwę organizacji</strong>. Kliknij tytuł projektu, żeby otworzyć brief przed podjęciem decyzji.</p>
+      </li>
+      <li>
+        <h3>Sprawdź wynik i kolejny nabór</h3>
+        <p>Otwórz źródło w sekcji „Dlaczego teraz”. Porównaj numer wniosku i decyzję. Jeśli widzisz kolejny nabór, sprawdź w regulaminie termin i typ uprawnionego wnioskodawcy.</p>
+      </li>
+      <li>
+        <h3>Oceń kontakt i zapisz decyzję</h3>
+        <p>Sprawdź, kto odpowiada za projekt i czy masz zgodę na kontakt. „Akceptuj sygnał” zapisuje lead bez wysyłki maila. Jeśli temat nie pasuje, wróć do tabeli i wybierz „Odrzuć”.</p>
+      </li>
+      <li>
+        <h3>Przekaż brief do CRM</h3>
+        <p>Otwórz „Zobacz szkic maila”, żeby przeczytać propozycję bez wysyłki. Na karcie leada kliknij „Historia i CRM”, a potem „Kopiuj brief”. Wklej go do rekordu organizacji w swoim CRM. Jeśli kontakt jest wstrzymany, najpierw wyjaśnij wskazane przyczyny.</p>
+      </li>
+    </ol>
+    <aside>
+      <article>
+        <h3 id="guide-heading">Przykład z kolejki</h3>
+        <div id="guide-example"></div>
+      </article>
+      <article>
+        <h3>Jak sprawdzić podcasty?</h3>
+        <p>Poproś agenta Eve o dodatkowy kontekst dla wybranej organizacji.</p>
+        <blockquote id="guide-prompt"></blockquote>
+        <a data-page="sygnaly" data-filter="podcasts" href="#sygnaly">Podcasty z ostatniego skanu →</a>
+      </article>
+      <article>
+        <h3>Brakuje wyników?</h3>
+        <p>Sprawdź status źródła, pozostały limit i szczegóły ostatniego skanu.</p>
+        <a data-page="narzedzia" href="#narzedzia">Narzędzia i konfiguracja →</a>
+      </article>
+    </aside>
+  </div>
+</section>`
+
+export const guideCSS=String.raw`
+.sdr-guide{color:#374151;font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+.sdr-guide h2,.sdr-guide h3{margin:0;color:#111827;line-height:1.35}
+.sdr-guide h2{font-size:18px;margin-bottom:12px}
+.sdr-guide h3{font-size:14px}
+.sdr-guide p{margin:5px 0 0}
+.sdr-guide a{font-weight:600;text-underline-offset:3px}
+.guide-grid,.sdr-guide aside{display:grid;align-items:start;gap:14px}
+.guide-grid{grid-template-columns:minmax(0,1.8fr) minmax(290px,1fr);gap:20px}
+.sdr-guide ol,.sdr-guide article{background:#fff;border:1px solid #E5E7EB;border-radius:12px;margin:0;padding:0 20px}
+.sdr-guide ol{counter-reset:guide;list-style:none}
+.sdr-guide li{padding:18px 0 18px 42px;position:relative;counter-increment:guide}
+.sdr-guide li+li{border-top:1px solid #E5E7EB}
+.sdr-guide li:before{content:counter(guide);display:grid;place-items:center;position:absolute;left:0;top:15px;width:28px;height:28px;border-radius:50%;font-weight:700;color:#0848A6;background:#E8F0FD}
+.sdr-guide article{padding-block:16px}
+.sdr-guide article a,.sdr-guide .guide-start{display:inline-block;margin-top:10px}
+.sdr-guide .guide-start{background:#0B5FD6;color:white;text-decoration:none;padding:8px 12px;border-radius:8px}
+.sdr-guide .guide-start:hover{background:#0848A6}
+.sdr-guide blockquote{margin:10px 0 0;padding:10px 12px;background:#F4F5F7;border-radius:8px}
+#guide-example a+a{margin-left:16px}
+@media(max-width:780px){
+  .guide-grid{grid-template-columns:100%;gap:14px}
+  .sdr-guide ol,.sdr-guide article{padding-inline:14px}
+  .sdr-guide li{padding-left:36px}
+}
+`
+
+export const guideJS=String.raw`
+;(()=>{
+  const byId=id=>document.getElementById(id)
+  window.renderGuide=(pending,data)=>{
+    const candidates=pending.filter(r=>r.lane==='retry'&&r.contacts?.length&&!r.ambiguous&&
+      !r.reasons.some(reason=>['opt-out','conflicting decision or identity','pilot profile'].includes(reason)))
+    const row=candidates.find(r=>/\bSWPS\b/i.test(r.org))||candidates.find(r=>r.call)||candidates[0]
+    const example=byId('guide-example')
+    byId('guide-heading').textContent=data.mode==='demo'?'Przykład demonstracyjny':data.stale?'Przykład z poprzedniego skanu':'Przykład z kolejki'
+    byId('guide-query').textContent=row?'„'+row.org+'”':'nazwę organizacji'
+    byId('guide-prompt').textContent='„Znajdź podcasty i nagrania z udziałem organizacji '+(row?row.org:'[nazwa organizacji]')+
+      '. Podaj linki i daty. Które wypowiedzi dotyczą grantów?”'
+    if(!row){
+      example.replaceChildren(el('p','','W kolejce nie ma teraz przykładu odmowy z kontaktem. Wybierz inny sygnał na grafie.'))
+      return
+    }
+    const link=(page,label)=>{
+      const a=el('a','',label)
+      a.dataset.page=page
+      a.dataset.key=row.key
+      a.href='#'+page
+      return a
+    }
+    example.replaceChildren(el('p','',el('strong','',row.org)),el('p','',row.signal.title))
+    if(row.call)example.append(el('p','',el('strong','','Nabór do sprawdzenia · '),row.call.title))
+    example.append(link('leady','Otwórz brief →'),row.mail?link('szkice','Zobacz szkic →'):link('crm','Historia i CRM →'))
+  }
+})()
+`

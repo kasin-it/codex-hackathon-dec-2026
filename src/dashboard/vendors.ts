@@ -62,7 +62,7 @@ export function vendorCounts({mode,counts:c,data,day}:Pick<Queue,'mode'|'counts'
 export const vendorHTML=String.raw`
 <section class="wf-tools" aria-labelledby="narzedzia">
   <div class="wf-tools-head">
-    <h2 id="narzedzia">4 · Narzędzia i konfiguracja</h2>
+    <h2 id="narzedzia">Narzędzia i konfiguracja</h2>
     <span id="wf-tools-time"></span>
   </div>
   <div class="wf-tools-grid" id="wf-tools-list"></div>

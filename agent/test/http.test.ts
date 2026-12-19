@@ -59,16 +59,39 @@ test('built HTTP channel authenticates session routes and isolates reviewers wit
   assert.equal((await fetch(panel+'/version')).status,401)
   assert.equal((await fetch(panel+'/reviews')).status,401)
   assert.equal((await fetch(panel+'/reviews',{method:'POST'})).status,401)
-  const login=(password:string)=>fetch(panel+'/login',{method:'POST',body:new URLSearchParams({password}),redirect:'manual'})
-  assert.equal((await login('wrong')).status,401)
+  const login=(password:string,returnTo?:string)=>fetch(panel+'/login',{method:'POST',
+    body:new URLSearchParams(returnTo?{password,returnTo}:{password}),redirect:'manual'})
+  const deepLink='/dashboard/sygnaly?filtr=niedostal'
+  const anonymous=await fetch(new URL(deepLink+'&klucz=invalid&other=private',panel))
+  const form=await anonymous.text()
+  assert.match(form,/name="returnTo" value="\/dashboard\/sygnaly\?filtr=niedostal"/)
+  assert.doesNotMatch(form,/Dashboard fixture|invalid|private/)
+  const failed=await login('wrong',deepLink)
+  assert.equal(failed.status,401)
+  assert.match(await failed.text(),/name="returnTo" value="\/dashboard\/sygnaly\?filtr=niedostal"/)
+  assert.equal((await login(password,deepLink)).headers.get('location'),deepLink)
+  assert.equal((await login(password,'//example.org/dashboard')).headers.get('location'),'/dashboard')
+  assert.equal((await login(password,'/dashboard/version')).headers.get('location'),'/dashboard')
   const signedIn=await login(password)
   assert.equal(signedIn.status,303)
+  assert.equal(signedIn.headers.get('location'),'/dashboard')
   const cookie=signedIn.headers.get('set-cookie')!.split(';')[0]
   const dashboard=await fetch(panel,{headers:{cookie}})
   assert.match(dashboard.headers.get('cache-control')!,/no-store/)
   const report=await dashboard.text()
   assert.match(report,/Dashboard fixture/)
   const [{key,revision}]=JSON.parse(report.match(/id="waterflow-data">([\s\S]*?)<\/script>/)![1]).rows
+  for(const path of ['/sygnaly?filtr=pm','/leady?klucz='+key,'/crm?klucz='+key,'/szkice?klucz='+key,'/narzedzia','/instrukcja']){
+    const anon=await (await fetch(panel+path)).text()
+    assert.ok(anon.includes('name="returnTo" value="/dashboard'+path+'"'),path)
+    assert.doesNotMatch(anon,/Dashboard fixture/)
+    const opened=await fetch(panel+path,{headers:{cookie}})
+    assert.equal(opened.status,200)
+    assert.match(opened.headers.get('cache-control')!,/no-store/)
+    assert.match(await opened.text(),/Dashboard fixture/)
+  }
+  const contact='/dashboard/leady?klucz='+key
+  assert.equal((await login(password,contact+'&filtr=BAD&next=evil')).headers.get('location'),contact)
   const postReview=(origin:string)=>fetch(panel+'/reviews',{method:'POST',
     headers:{cookie,origin,'content-type':'application/json'},body:JSON.stringify({key,revision,decision:'accepted'})})
   assert.equal((await postReview('https://example.org')).status,403)

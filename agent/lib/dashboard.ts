@@ -9,10 +9,26 @@ const cookie='__Host-waterflow-view'
 const ttl=12*3600
 const headers={'Cache-Control':'private, no-store','X-Frame-Options':'DENY',
   'Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'}
+export const dashboardPages=['/dashboard','/dashboard/sygnaly','/dashboard/leady','/dashboard/crm',
+  '/dashboard/szkice','/dashboard/narzedzia','/dashboard/instrukcja']
+
+// The hidden login field is untrusted. Rebuild only supported internal paths
+// and opaque identifiers, never a caller-provided origin or free-form query.
+function destination(value:string|null){
+  const [path,query]=(value??'').split('?',2)
+  if(!dashboardPages.includes(path))return '/dashboard'
+  const params=new URLSearchParams(query),safe=new URLSearchParams()
+  const filter=params.get('filtr'),key=params.get('klucz')
+  if(filter&&/^[a-z]{1,32}$/.test(filter))safe.set('filtr',filter)
+  if(key&&/^[a-f0-9]{20}$/.test(key))safe.set('klucz',key)
+  return safe.size?path+'?'+safe:path
+}
+
 export function html(body:string,status=200){
   return new Response(body,{status,headers:{...headers,'Content-Type':'text/html; charset=utf-8'}})
 }
-export function loginForm(error=false){
+export function loginForm(error=false,returnTo:string|null=null){
+  const target=destination(returnTo).replaceAll('&','&amp;')
   return html(`<!doctype html><html lang="pl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'">
   <title>Waterflow · Panel zespołu</title>
@@ -25,6 +41,7 @@ export function loginForm(error=false){
   :focus-visible{outline:3px solid #2b6db5;outline-offset:3px}p{color:#99333b;font-size:14px}</style>
   <main>${waterflowLogo}
   <form method="post" action="/dashboard/login"><h1>Panel zespołu</h1><label>Hasło do panelu<input required maxlength="256" type="password" name="password" autocomplete="current-password"></label>
+  <input type="hidden" name="returnTo" value="${target}">
   ${error?'<p role="alert">Nie udało się zalogować. Sprawdź hasło.</p>':''}<button>Otwórz panel</button></form></main></html>`,error?401:200)
 }
 
@@ -36,8 +53,8 @@ function credentials(){
   return {workspace,salt,digest}
 }
 
-function redirect(token:string){
-  return new Response(null,{status:303,headers:{...headers,Location:'/dashboard',
+function redirect(token:string,returnTo:string|null=null){
+  return new Response(null,{status:303,headers:{...headers,Location:destination(returnTo),
     'Set-Cookie':cookie+'='+token+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age='+(token?ttl:0)}})
 }
 export const logout=()=>redirect('')
@@ -46,14 +63,15 @@ export async function login(request:Request){
   const cfg=credentials()
   if(!cfg||!request.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded')||
     Number(request.headers.get('content-length'))>4096)return loginForm(true)
-  const password=new URLSearchParams(await request.text()).get('password')?.trim()
-  if(!password||password.length>256)return loginForm(true)
+  const form=new URLSearchParams(await request.text())
+  const password=form.get('password')?.trim(),returnTo=form.get('returnTo')
+  if(!password||password.length>256)return loginForm(true,returnTo)
   const attempt=await promisify(scrypt)(password,cfg.salt,32) as Buffer
-  if(!timingSafeEqual(attempt,Buffer.from(cfg.digest,'hex')))return loginForm(true)
+  if(!timingSafeEqual(attempt,Buffer.from(cfg.digest,'hex')))return loginForm(true,returnTo)
   const token=await new SignJWT({workspace:cfg.workspace,version:cfg.salt})
     .setProtectedHeader({alg:'HS256'}).setAudience(audience).setIssuer(issuer)
     .setIssuedAt().setExpirationTime(Math.floor(Date.now()/1000)+ttl).sign(signingKey())
-  return redirect(token)
+  return redirect(token,returnTo)
 }
 
 export async function canRead(request:Request){
