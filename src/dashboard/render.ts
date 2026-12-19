@@ -1,6 +1,7 @@
 import { previewMail } from './mail-copy.ts'
 import { scenarioOf } from '../sdr-brief.ts'
 import { organizationRows } from './organizations.ts'
+import { scoreLeads } from './scoring.ts'
 import { vendorConfig, vendorCounts } from './vendors.ts'
 import { template } from './template.ts'
 import { warsawDay, type Input, type Lead } from '../pipeline.ts'
@@ -31,6 +32,8 @@ export function dashboardActivity(activity?:DashboardActivity) {
 export function dashboardData(batch:Queue, outdated:boolean, attempted?:(row:Lead)=>boolean, includePreviews=false) {
   const handles=new Map(batch.data.clients.map((p,i)=>[p.id,'profile-'+i]))
   const changed=new Set(batch.changedKeys)
+  const entries=organizationRows(batch.rows,batch.data.clients)
+  const scores=scoreLeads(entries,batch.day)
   return {
     config:vendorConfig(batch.mode), feeds:vendorCounts(batch),
     mode:batch.mode, day:batch.day, created:batch.created, activity:dashboardActivity(batch.activity),
@@ -39,9 +42,10 @@ export function dashboardData(batch:Queue, outdated:boolean, attempted?:(row:Lea
       id:handles.get(p.id), org:p.org, nip:p.nip, pilot:!!p.pilot, alerts:p.alerts,
       topics:p.topics, audience:p.audience, region:p.region,
     })),
-    rows:organizationRows(batch.rows,batch.data.clients).map(({row,orgKey,nip,ambiguous,contacts,client})=>{
+    rows:entries.map(({row,orgKey,nip,ambiguous,contacts,client})=>{
       const {key,lane,org,signal,call,matchedTopics,action,status,reasons}=row
       return {key,revision:row.revision,scenario:scenarioOf(row),lane,org,orgKey,nip,ambiguous,signal,call,matchedTopics,action,status,reasons,
+        score:scores.get(key),
         mail:includePreviews&&!ambiguous?previewMail(row)??undefined:undefined,
         clientId:client && handles.get(client.id), changed:changed.has(key),
         attempted:attempted?.(row)??false, contacts}

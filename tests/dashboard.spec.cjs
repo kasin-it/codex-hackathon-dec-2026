@@ -70,8 +70,21 @@ async function hosted(page){
   data.rows.push({key:'new-job',org:'Fundacja Testowa',signal,lane:'monitor',changed:true,reasons:[],contacts:[
     {contact:'Anna Testowa',role:'Kierownik',phone:'48123456789',provider:'BetterContact',candidate:'anna@example.org',url:'https://example.org/contact'}
   ]})
-  const state={data,activity,offline:false,loads:0,reviews:[],writes:0}
+  const state={data,activity,offline:false,loads:0,reviews:[],writes:0,followups:[],followWrites:[]}
   await page.route('https://dashboard.test/**',route=>{
+    if(route.request().url().endsWith('/followups')){
+      if(route.request().method()==='POST'){
+        const body=route.request().postDataJSON()
+        state.followWrites.push(body)
+        const {key,revision,due,note}=body
+        if(!data.rows.some(row=>row.key===key&&row.revision===revision))return route.fulfill({status:409})
+        const followup=due===null?null:{key,due,note,updatedAt:created}
+        state.followups=state.followups.filter(r=>r.key!==key)
+        if(followup)state.followups.push(followup)
+        return route.fulfill({json:{followup}})
+      }
+      return route.fulfill({json:{followups:state.followups}})
+    }
     if(route.request().url().endsWith('/reviews')){
       if(route.request().method()==='POST'){
         state.writes++
@@ -260,4 +273,81 @@ test('draft page is read-only and updates selected message by polling',async({pa
   await expect(page.locator('#mailPreview')).toContainText('Nowsza wersja')
   await expect(page.locator('#mailList a')).toHaveCount(1)
   expect(state.writes).toBe(0)
+})
+
+test('score ranks the queue and accepted briefs, with reasons and the existing contact hold',async({page})=>{
+  const {data,reviews}=await hosted(page)
+  const high=data.rows.find(r=>r.org.includes('SWPS'))
+  const low=data.rows.find(r=>r.org.includes('Civitas'))
+  high.score={points:88,reasons:['Kolejny nabór w tym samym obszarze']}
+  low.score={points:31,reasons:['Profil pilotażowy']}
+  data.rows=[low,high]
+  await page.goto('https://dashboard.test/dashboard/sygnaly')
+  await page.locator('#sort').selectOption('score')
+  const rows=page.locator('#results tr')
+  await expect(rows.first()).toHaveAttribute('data-key',high.key)
+  await expect(rows.first().locator('.score-points')).toContainText(/88\s*\/\s*100/)
+  await rows.first().locator('.lk').click()
+  await expect(page.locator('#record')).toContainText(high.score.reasons[0])
+  await expect(page.locator('#record')).toContainText('Kontakt wstrzymany')
+
+  for(const {key,revision} of data.rows)reviews.push({key,revision,decision:'accepted',updatedAt:data.created})
+  await page.reload()
+  const choices=page.locator('#leadList .wf-choice')
+  await expect(choices).toHaveCount(2)
+  await page.locator('#leadSort').selectOption('score')
+  await expect(choices.first()).toHaveAttribute('data-key',high.key)
+  await expect(choices.last()).toHaveAttribute('data-key',low.key)
+})
+
+test('follow-ups use Warsaw dates, escape notes and support rescheduling and completion without email',async({page})=>{
+  const posts=[]
+  page.on('request',req=>{if(req.method()==='POST')posts.push(req.url())})
+  const state=await hosted(page)
+  const {day,created,rows}=state.data
+  const {key,revision}=rows.find(r=>r.org.includes('SWPS'))
+  const previous=rows.find(r=>r.org.includes('Civitas'))
+  const offset=n=>new Date(Date.parse(day)+n*86400000).toISOString().slice(0,10)
+  state.followups.push({key:previous.key,due:offset(-1),note:'Sprawdź poprzedni termin',updatedAt:created})
+  await page.goto('https://dashboard.test/dashboard/sygnaly')
+  await page.locator('#results tr[data-key="'+key+'"] .lk').click()
+  await page.locator('#planFollowup').click()
+  const note='<b>Sprawdź termin</b>'
+  await page.locator('#followDate').fill(day)
+  await page.locator('#followNote').fill(note)
+  await page.locator('#followSave').click()
+  await expect(page.locator('#followSave')).toBeHidden()
+  expect(state.followWrites).toEqual([{key,revision,due:day,note}])
+  await page.locator('#pages [data-page=przypomnienia]').click()
+  const task='[data-task-key="'+key+'"]'
+  const today=page.locator('#todayTasks '+task)
+  await expect(page.locator('#overdue')).toContainText(previous.org)
+  await expect(today).toContainText(note)
+  await expect(today.getByText('Sprawdź termin',{exact:true})).toHaveCount(0)
+  await expect(page.locator('#waterflow-data')).not.toContainText('Sprawdź termin')
+  await today.locator('[data-edit]').click()
+  await expect(page.locator('#followNote')).toHaveValue(note)
+  await page.locator('#followDate').fill(offset(1))
+  await page.locator('#followNote').fill('Sprawdź regulamin')
+  await page.locator('#followSave').click()
+  const planned=page.locator('#planned '+task)
+  await expect(planned).toContainText('Sprawdź regulamin')
+  await expect(today).toHaveCount(0)
+  await page.reload()
+  await planned.locator('[data-done]').click()
+  await expect(planned).toHaveCount(0)
+  expect(state.followWrites.at(-1)).toEqual({key,revision,due:null,note:''})
+  expect(posts).toEqual(Array(3).fill('https://dashboard.test/dashboard/followups'))
+})
+
+test('the graph keeps scan diagnostics inside the scan menu',async({page})=>{
+  const {data}=await hosted(page)
+  data.failed=['contacts.uwb.edu.pl']
+  await page.reload()
+  await expect(page.locator('.profile-bar')).toContainText('Profil idealnego klienta')
+  await expect(page.locator('#banner')).toBeHidden()
+  await expect(page.locator('#flow')).not.toContainText('uwb.edu.pl')
+  await page.locator('.sources summary').click()
+  await expect(page.locator('#banner')).toBeVisible()
+  await expect(page.locator('#banner')).toContainText('uwb.edu.pl')
 })

@@ -57,6 +57,8 @@ test('built HTTP channel authenticates session routes and isolates reviewers wit
   const page=await fetch(panel)
   assert.match(await page.text(),/Hasło do panelu/)
   assert.equal((await fetch(panel+'/version')).status,401)
+  assert.equal((await fetch(panel+'/followups')).status,401)
+  assert.equal((await fetch(panel+'/followups',{method:'POST'})).status,401)
   assert.equal((await fetch(panel+'/reviews')).status,401)
   assert.equal((await fetch(panel+'/reviews',{method:'POST'})).status,401)
   const login=(password:string,returnTo?:string)=>fetch(panel+'/login',{method:'POST',
@@ -81,7 +83,7 @@ test('built HTTP channel authenticates session routes and isolates reviewers wit
   const report=await dashboard.text()
   assert.match(report,/Dashboard fixture/)
   const [{key,revision}]=JSON.parse(report.match(/id="waterflow-data">([\s\S]*?)<\/script>/)![1]).rows
-  for(const path of ['/sygnaly?filtr=pm','/leady?klucz='+key,'/crm?klucz='+key,'/szkice?klucz='+key,'/narzedzia','/instrukcja']){
+  for(const path of ['/sygnaly?filtr=pm','/leady?klucz='+key,'/crm?klucz='+key,'/szkice?klucz='+key,'/narzedzia','/przypomnienia','/instrukcja']){
     const anon=await (await fetch(panel+path)).text()
     assert.ok(anon.includes('name="returnTo" value="/dashboard'+path+'"'),path)
     assert.doesNotMatch(anon,/Dashboard fixture/)

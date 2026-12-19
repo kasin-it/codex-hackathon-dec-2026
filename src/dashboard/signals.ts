@@ -11,6 +11,7 @@ export const signalHTML = `
     <label><input id="changed" type="checkbox"> Nowe i zmienione</label>
     <select id="sort" aria-label="Sortowanie sygnałów">
       <option value="recent">Od najnowszych</option>
+      <option value="score">Najwięcej punktów</option>
       <option value="org">Organizacja A–Z</option>
       <option value="deadline">Najbliższy termin</option>
     </select>
@@ -19,7 +20,7 @@ export const signalHTML = `
   <div class="sig-box">
     <table class="t" aria-labelledby="sygnaly">
       <thead>
-        <tr><th scope="col">Sygnał i organizacja</th><th scope="col">Trigger</th><th scope="col">Źródło</th><th scope="col">Decyzja</th></tr>
+        <tr><th scope="col">Sygnał i organizacja</th><th scope="col">Typ sygnału</th><th scope="col">Źródło</th><th scope="col">Punktacja</th><th scope="col">Decyzja</th></tr>
       </thead>
       <tbody id="results"></tbody>
     </table>
@@ -58,9 +59,14 @@ export const signalCSS = `
 .sig-box{border:1px solid #e5e7eb;background:white;border-radius:12px;overflow:hidden}
 .sig-box table{table-layout:fixed}
 .sig-box .t th{padding:10px 12px;color:#4b5563;font-size:12px;font-weight:600;background:#f9fafb}
-.sig-box .t th:first-child{width:42%}
-.sig-box .t th:nth-child(2){width:16%}
-.sig-box .t th:nth-child(3){width:18%}
+.sig-box .t th:first-child{width:34%}
+.sig-box .t th:nth-child(2){width:14%}
+.sig-box .t th:nth-child(3),.sig-box .t th:nth-child(4){width:16%}
+.score-points{display:inline-block;font-variant-numeric:tabular-nums;font-size:12px;font-weight:700;color:#0848a6;background:#e8f0fd;border-radius:6px;padding:3px 8px;white-space:nowrap}
+.score-points[data-zero]{background:#f3f4f6;color:#4b5563}
+.sig-score summary{color:#0848a6;width:max-content;max-width:100%}
+.sig-score summary:focus-visible{outline:2px solid #0b5fd6;outline-offset:3px}
+.sig-score p{margin:6px 0 0;color:#374151}
 .sig-box .t td{padding:12px;overflow-wrap:anywhere;line-height:1.4;font-size:12px}
 .sig-box .t :is(th,td):first-child{padding-left:20px}
 .sig-box .t :is(th,td):last-child{padding-right:20px}
@@ -79,7 +85,7 @@ export const signalCSS = `
   .sig-box tbody tr{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;padding:14px;gap:10px;border-bottom:1px solid #e5e7eb}
   .sig-box tbody tr:last-child{border-bottom:0}
   .sig-box .t #results tr td{padding:0;border:0}
-  .sig-box td:first-child,.sig-box td:last-child{grid-column:1/-1}
+  .sig-box td:first-child,.sig-box td:last-child,.sig-box td:nth-child(4){grid-column:1/-1}
   .sig-box td:nth-child(3){text-align:right}
   .sig-box .lk{font-size:14px}
   .sig-footer{padding:10px 14px}
@@ -95,6 +101,17 @@ export const signalCSS = `
 `
 
 export const signalJS = String.raw`
+function priorityBadge(row){
+  const points=row.score?.points
+  if(!Number.isFinite(points))return el('span','wf-note','Brak oceny')
+  const badge=el('span','score-points',points+'/100')
+  badge.setAttribute('aria-label','Punktacja '+points+' na 100')
+  if(points===0)badge.dataset.zero=''
+  return badge
+}
+function comparePriority(a,b){
+  return (b.score?.points??-1)-(a.score?.points??-1)
+}
 ;(()=>{
   const byId=id=>document.getElementById(id)
   const search=byId('search'), sort=byId('sort'), changed=byId('changed'), source=byId('signal-source')
@@ -138,6 +155,7 @@ export const signalJS = String.raw`
   const byOrg=new Intl.Collator('pl',{sensitivity:'base',numeric:true})
   const compare={
     recent:(a,b)=>timestamp(b).localeCompare(timestamp(a)),
+    score:(a,b)=>comparePriority(a,b)||compare.recent(a,b),
     org:(a,b)=>byOrg.compare(a.org,b.org),
     deadline:(a,b)=>upcoming(a).localeCompare(upcoming(b))
   }
@@ -183,7 +201,14 @@ export const signalJS = String.raw`
       else actions.append(decision(row,'accepted','Akceptuj'))
       actions.append(decision(row,'rejected','Odrzuć'))
     }
-    const tr=el('tr','',first,el('td','',badge),evidence(row),el('td','',actions))
+    const points=priorityBadge(row)
+    const score=el('td','sig-score')
+    if(row.score?.reasons?.length){
+      const summary=el('summary','',points)
+      summary.setAttribute('aria-label','Uzasadnienie punktacji '+points.textContent+' · '+row.org)
+      score.append(el('details','',summary,...row.score.reasons.map(reason=>el('p','',reason))))
+    }else score.append(points)
+    const tr=el('tr','',first,el('td','',badge),evidence(row),score,el('td','',actions))
     tr.dataset.key=row.key
     return tr
   }

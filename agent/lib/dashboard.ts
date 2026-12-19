@@ -10,7 +10,7 @@ const ttl=12*3600
 const headers={'Cache-Control':'private, no-store','X-Frame-Options':'DENY',
   'Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'}
 export const dashboardPages=['/dashboard','/dashboard/sygnaly','/dashboard/leady','/dashboard/crm',
-  '/dashboard/szkice','/dashboard/narzedzia','/dashboard/instrukcja']
+  '/dashboard/szkice','/dashboard/przypomnienia','/dashboard/narzedzia','/dashboard/instrukcja']
 
 // The hidden login field is untrusted. Rebuild only supported internal paths
 // and opaque identifiers, never a caller-provided origin or free-form query.

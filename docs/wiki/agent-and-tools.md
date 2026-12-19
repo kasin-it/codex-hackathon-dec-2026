@@ -49,3 +49,11 @@ Approving a signal never sends a message. The separate scheduled mail path requi
 On 19 December 2026 the owner requested separate dashboard pages, automatic polling and email previews without delivery. The hosted dashboard and trusted cloud mirror show the draft from the pipeline where available. Other supported signals can show suggested copy that never enters the delivery queue. The standalone export excludes these messages. The SDR guide uses a current signal from the queue.
 
 The owner requested pushes to main after project changes. Run the [project checks](../../README.md#checks-and-references), commit only the intended changes, push to main and check the resulting production deployment. The E2E.com and Playwright suites use synthetic or offline data.
+
+## Single-user priorities and follow-ups
+
+On 19 December 2026 the owner chose a single SDR workspace with internal reminders. The [ICP](../Waterflow-GTM.md#ideal-customer-profile-icp) appears above the graph. The SDR can sort signals and leads by score and inspect the reasons in the brief. The [scoring rules](../../src/dashboard/scoring.ts) award up to 35 points for the event, 25 for customer fit, 10 for scale, 15 for timing and 15 for contact evidence. A public address can contribute points while outreach remains on hold. Scan warnings are available inside **Skan**.
+
+Each signal can have one active [reminder](https://waterflow-gtm.vercel.app/dashboard/przypomnienia) with a due date and a private note of up to 240 characters. A rescan preserves the reminder for the same signal key. The hosted dashboard reads and updates reminders separately through the authenticated [follow-up API](../../src/dashboard/followups.ts). [Migration 006](../../src/storage/006_followups.sql) stores active reminders by workspace and signal key. Completion removes the active record. Neither the HTML export nor the CRM copy includes private notes.
+
+Reminders do not send mail or change contact permissions. The SDR handles CRM updates manually. Multi-user assignment, a full CRM and conversion analytics remain outside this release.

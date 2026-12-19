@@ -4,7 +4,11 @@ export const leadHTML=String.raw`
 <section class="wf-lead" aria-labelledby="leady">
   <div class="wf-heading">
     <h2 id="leady">Leady <span id="leadCount"></span></h2>
-    <span>Wybierz lead, żeby zobaczyć brief dla SDR</span>
+    <select id="leadSort" aria-label="Sortowanie leadów">
+      <option value="score">Najwięcej punktów</option>
+      <option value="recent">Ostatnio zaakceptowane</option>
+      <option value="org">Organizacja A–Z</option>
+    </select>
   </div>
   <div class="wf-layout">
     <div id="leadList" aria-label="Zaakceptowane sygnały"></div>
@@ -64,6 +68,11 @@ export const leadCSS=String.raw`
 .wf-lead .wf-good{background:#e7f5ec;color:#166534}
 .wf-lead .wf-warn{background:#fef3e2;color:#92400e}
 #leadList{display:grid;grid-template-columns:100%;gap:8px;max-height:700px;overflow:auto;scroll-padding:4px}
+#leadSort{max-width:100%;font-size:13px;font-weight:500;min-height:36px;border:1px solid #d1d5db;border-radius:8px;background:#fff;color:#374151;padding:6px 12px}
+.wf-priority{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;border-bottom:1px solid #e5e7eb;padding:12px var(--pad);font-size:12px;color:#4b5563;line-height:1.55}
+.wf-priority span:last-child{flex:1 1 270px;min-width:0}
+.wf-reminder{padding:10px var(--pad);font-size:13px;color:#374151;border-top:1px solid #e5e7eb}
+.wf-reminder .wf-button{min-height:36px;padding:0 12px}
 .wf-choice{width:100%;border-radius:10px;font:inherit;color:#111827;text-align:left;cursor:pointer;padding:12px 14px;overflow-wrap:anywhere}
 .wf-choice .wf-chips{margin-top:8px}
 .wf-choice .wf-tag,.wf-choice .wf-badge,.wf-manual .wf-tag{padding:2px 8px;font-size:11px}
@@ -164,6 +173,13 @@ export const leadJS=String.raw`
     return part('p','wf-check',mark,text)
   }
 
+  function orderLeads(accepted,reviews){
+    const updated=row=>reviews.get(row.key)?.updatedAt||''
+    const recent=(a,b)=>updated(b).localeCompare(updated(a))
+    const compare=byId('leadSort').value==='score'?(a,b)=>comparePriority(a,b)||recent(a,b):
+      byId('leadSort').value==='org'?(a,b)=>a.org.localeCompare(b.org,'pl'):recent
+    return accepted.toSorted(compare)
+  }
   function leadList(accepted,selected,stale){
     const list=byId('leadList'),scroll=list.scrollTop
     byId('leadCount').textContent='('+fmt(accepted.length)+')'
@@ -173,7 +189,7 @@ export const leadJS=String.raw`
         part('p','','Wybierz organizację w tabeli sygnałów. Po akceptacji jej brief trafi na tę listę.')))
     }
     for(const row of accepted){
-      const choice=part('button','wf-choice',part('strong','',row.org),
+      const choice=part('button','wf-choice',part('span','wf-row',part('strong','',row.org),priorityBadge(row)),
         note((row.signal||row.call).title),chips(row,stale||row.attempted||row.status==='hold'))
       choice.type='button'
       choice.dataset.key=row.key
@@ -236,9 +252,11 @@ export const leadJS=String.raw`
 
   window.renderLeads=(accepted,selectedKey,data)=>{
     const reviews=new Map((data.reviews||[]).map(r=>[r.key,r]))
-    const row=selectedKey?data.rows.find(r=>r.key===selectedKey):accepted[0]
+    const ordered=orderLeads(accepted,reviews)
+    const row=selectedKey?data.rows.find(r=>r.key===selectedKey):ordered[0]
     const record=byId('record')
-    leadList(accepted,row,data.stale)
+    leadList(ordered,row,data.stale)
+    byId('leadSort').onchange=()=>leadList(orderLeads(accepted,reviews),row,data.stale)
     byId('crmrec').textContent=row?.org||'Brak organizacji'
     byId('leadStage').textContent=''
     if(!row){
@@ -281,6 +299,8 @@ export const leadJS=String.raw`
     title.id='brief'
     const summary=join([pilot&&'Pilotaż',row.nip&&'NIP '+row.nip,...unique(profiles.map(p=>p.region))])
     const top=part('header','wf-row',part('div','',part('div','wf-caption','Brief dla SDR · '+stage),title,summary&&note(summary)),chips(row,hold))
+    const priority=part('div','wf-priority',part('strong','','Punktacja'),priorityBadge(row),
+      part('span','',(row.score?.reasons||[]).join(' • ')))
     const scope=unique([...profiles.flatMap(p=>p.topics||[]),...group.flatMap(r=>r.signal?.topics||[])])
     const aliases=unique([...group.map(r=>r.org),...profiles.map(p=>p.org)]).filter(name=>name.toLowerCase()!==row.org.toLowerCase())
     const about=block('Profil organizacji',facts([
@@ -331,6 +351,10 @@ export const leadJS=String.raw`
       return a
     }
     const crm=related('crm','Historia i CRM')
+    const reminder=action('Ustaw przypomnienie','planFollowup',()=>window.openFollowup(row))
+    reminder.disabled=!data.hosted||row.reasons.includes('opt-out')
+    const due=Object.assign(part('span','',!data.hosted?'Przypomnienia są dostępne w panelu online.':''),{id:'briefDue'})
+    const followup=part('div','wf-row wf-reminder',due,reminder)
     if(row.mail&&!rejected)footer.append(related('szkice','Zobacz szkic maila',approved))
     const undo=()=>reviewSignal(row,'pending')
     if(approved)footer.append(crm,action('Cofnij akceptację','leadReturn',undo))
@@ -338,7 +362,7 @@ export const leadJS=String.raw`
     else footer.append(rejected?action('Przywróć sygnał','leadReturn',undo,true):
       action('Akceptuj sygnał','leadAccept',()=>reviewSignal(row,'accepted'),true),crm)
     record.dataset.key=row.key
-    record.replaceChildren(top,grid,footer)
+    record.replaceChildren(top,priority,grid,followup,footer)
     byId('leadStage').textContent=stage
     history(group,reviews)
     enableCopy([row.org,summary,stage,hold?'Kontakt wstrzymany':'Wymagana ręczna weryfikacja',

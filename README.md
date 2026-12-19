@@ -49,11 +49,21 @@ Use `npm run gtm -- show KEY` with a returned key. Check the original evidence, 
 
 ## Scheduled pilot
 
-The [production panel](https://waterflow-gtm.vercel.app/dashboard) and agent read the same saved scan. Open **Skan** for current progress and **Narzędzia** for provider details and remaining allowances. **[Zynt](docs/zynt.md)** shows grant mentions from the account feed and five organizations. Check the original publication before qualifying the lead. **Loopster** shows potential hiring signals. **BetterContact** shows organizations with candidate addresses. **Podcasty** distinguishes publisher transcripts, episode notes and timestamped automatic captions.
+The [production panel](https://waterflow-gtm.vercel.app/dashboard) and agent read the same saved scan. Open **Skan** for current progress and scan warnings. **Narzędzia** lists provider details and remaining allowances. **[Zynt](docs/zynt.md)** shows grant mentions from the account feed and five organizations. Check the original publication before qualifying the lead. **Loopster** shows potential hiring signals. **BetterContact** shows organizations with candidate addresses. **Podcasty** distinguishes publisher transcripts, episode notes and timestamped automatic captions.
 
 The [pilot decision](docs/wiki/agent-and-tools.md) covers 25 job records, 5 work-email lookups and 60 audio minutes across all scheduled runs. Only the scheduled handler starts new paid requests. Agent refreshes use saved results, unmetered job counts and pending lookup status checks. Standalone manual lookups are independent of this scheduler and require separate confirmation. The pilot has no delivery step.
 
-Start on the [graph](https://waterflow-gtm.vercel.app/dashboard) or open the [five-step SDR guide](https://waterflow-gtm.vercel.app/dashboard/instrukcja). Select a signal to read its brief. [Szkice maili](https://waterflow-gtm.vercel.app/dashboard/szkice) shows read-only drafts and suggested wording for signals under review. Approval records an SDR decision only. The CRM handoff is manual. Active pages check for new data every 30 seconds in production, 10 seconds on loopback and 5 seconds during a scan or while its progress panel is open.
+## Single-user SDR dashboard
+
+Start with the ideal customer profile (ICP) above the [graph](https://waterflow-gtm.vercel.app/dashboard) or open the [five-step guide](https://waterflow-gtm.vercel.app/dashboard/instrukcja). Look for Polish grant advisers serving multiple clients and R&D SMEs managing three or more concurrent grants or one complex consortium. Verify how much work the team handles and who collects the documents.
+
+- **Prioritize.** Sort **Sygnały** or **Leady i brief** by highest score. Open the brief to see what contributed to the [0–100 score](src/dashboard/scoring.ts). Always check contact permission separately.
+- **Review.** [Szkice maili](https://waterflow-gtm.vercel.app/dashboard/szkice) shows read-only drafts and suggested wording. Accepting a signal records a decision. Copy the brief manually into your CRM.
+- **Follow up.** In the brief, choose **Zaplanuj follow-up**. Set a date and add an optional note of up to 240 characters. [Przypomnienia](https://waterflow-gtm.vercel.app/dashboard/przypomnienia) groups tasks by **Zaległe**, **Na dziś** and **Zaplanowane**. Edit a task there or mark it complete to remove it from the active list. No reminder triggers email. Notes stay out of exported HTML and copied briefs.
+
+Active pages check for new data every 30 seconds in production, 10 seconds on loopback and 5 seconds during a scan or while its progress panel is open.
+
+For cloud storage, apply [migration 006](src/storage/006_followups.sql) and grant the runtime role `SELECT`, `INSERT`, `UPDATE` and `DELETE` on `public.waterflow_followup`. The hosted dashboard requires a signed-in session for both `GET` and `POST /dashboard/followups`. The loopback server supports reminders without a login. The standalone HTML export has no reminder service.
 
 ## Local dashboard and pilot
 

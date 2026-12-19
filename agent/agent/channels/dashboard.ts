@@ -8,12 +8,20 @@ async function reviews(request:Request){
   return reviewEndpoint(request)
 }
 
+async function followups(request:Request){
+  if(!await canRead(request))return new Response(null,{status:401,headers:{'Cache-Control':'private, no-store'}})
+  const {followupEndpoint}=await import('../../../src/dashboard/followups.ts')
+  return followupEndpoint(request)
+}
+
 export default defineChannel({
   routes:[
     POST('/dashboard/login',login),
     POST('/dashboard/logout',async()=>logout()),
     GET('/dashboard/reviews',reviews),
     POST('/dashboard/reviews',reviews),
+    GET('/dashboard/followups',followups),
+    POST('/dashboard/followups',followups),
     ...dashboardPages.map(path=>GET(path,async request=>{
       if(!await canRead(request))return loginForm(false,path+new URL(request.url).search)
       try{

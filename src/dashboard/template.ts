@@ -1,3 +1,4 @@
+import { reminderHTML, editorHTML, reminderCSS, reminderJS } from './reminders.ts'
 import { guideHTML, guideCSS, guideJS } from './guide.ts'
 import { navHTML, navCSS, navigationJS } from './navigation.ts'
 import { mailHTML, mailCSS, mailJS } from './mail.ts'
@@ -62,7 +63,6 @@ button:focus-visible,.lk:focus-visible{outline:2px solid #0B5FD6;outline-offset:
 #sources p{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)}
 #sources p b{margin-left:10px;color:var(--ink);white-space:nowrap}
 #sources h4{margin:15px 0 0;font-size:13px}
-#banner{padding:8px 20px;background:#fff2d6;color:#774000;overflow-wrap:anywhere;max-height:20vh;overflow:auto}
 
 :root{--ink:#111827;--sub:#4B5563;--line:#E5E7EB;--blue:#0B5FD6;--gap:12px}
 body{font:14px Inter,system-ui,sans-serif;color:var(--ink)}
@@ -78,7 +78,6 @@ main>section{min-width:0}
 .scan-meta{flex:1 1 270px;color:var(--sub);font-size:13px;line-height:1.55}
 #mode{display:inline-flex;align-items:center;gap:5px}
 #mode .i{color:#16803c;width:14px;height:14px}
-#mode.warn .i{color:#B45309}
 #stamp{white-space:nowrap}
 #scanHint{color:var(--status);font-weight:600}
 #scanHint:empty{display:none}
@@ -94,9 +93,7 @@ main>section{min-width:0}
 .sourceSheet h2,.sourceSheet p,.sourceSheet h3,#banner{margin:0}
 .sourceSheet p{line-height:1.45}
 .sourceSheet .line{display:flex;gap:10px;justify-content:space-between}
-#banner{text-align:center;font-size:12px}
 #reviewMessage{position:fixed;z-index:10;bottom:18px;left:50%;transform:translateX(-50%);border-radius:8px;background:#111827;color:white;font-size:13px;max-width:90vw;width:max-content;padding:12px 16px;box-shadow:0 6px 24px #11182721}
-#reviewError{margin:0;padding:8px;background:#fff2d6;color:#774000;text-align:center}
 @media(max-width:820px){
   .topbar,main{padding:16px;gap:14px}
   .topbar{gap:8px}
@@ -106,6 +103,7 @@ main>section{min-width:0}
   .sourceSheet h2{font-size:17px}
 }
 ${navCSS}
+${reminderCSS}
 ${guideCSS}
 ${mailCSS}
 ${mapCSS}
@@ -125,14 +123,13 @@ ${vendorCSS}
       </div>
 
   <div class="scan-meta"><span id="mode"></span> <time id="stamp"></time><br><span id="summary"></span></div>
-      <span style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; background: #FEF3E2; color: #92400E; font-size: 12px; font-weight: 600">
-        <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
-        Akceptacja bez wysyłki
-      </span>
+
     <details class="sources">
-      <summary><span>Skan</span><span id="scanHint" role="status"></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+      <summary><span id="scanLabel">Skan</span><span id="scanHint" role="status"></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
       <div class="sourceSheet" role="region" aria-label="Źródła i przebieg skanu" tabindex="0">
         <div class="line"><h2>Aktywność źródeł</h2></div>
+        <p id="banner" hidden></p>
+        <p id="reviewError" role="alert" hidden></p>
         <p id="checkStatus" hidden></p>
         <section id="scan" hidden>
           <h3 id="runTitle"></h3>
@@ -151,17 +148,17 @@ ${vendorCSS}
   <span id="lastCheck" hidden></span>
   <button id="refresh" title="Pobierz ostatnie zapisane wyniki" hidden>Odśwież</button>
 </div>${navHTML}</header>
-<p id="banner" role="status" hidden></p>
-<p id="reviewError" role="alert" hidden></p>
 <div id="reviewMessage" role="status" hidden></div>
 <main>
 ${mapHTML}
 ${signalHTML}
 ${leadHTML}
+${reminderHTML}
 ${mailHTML}
 ${vendorHTML}
 ${guideHTML}
 </main>
+${editorHTML}
 <script type="application/json" id="waterflow-data">__WATERFLOW_DATA__</script>
 <script>
 'use strict'
@@ -248,9 +245,7 @@ function showWarnings(offline=false){
   banner.textContent=warnings.join(' ')
 }
 function savedResults(){
-  const warn=data.failed.length||data.stale
-  $('mode').replaceChildren(icon(warn?'hold':'award'),{live:'Zapisany skan',demo:'Dane demonstracyjne',offline:'Import lokalny'}[data.mode])
-  $('mode').classList.toggle('warn',Boolean(warn))
+  $('mode').replaceChildren({live:'Zapisany skan',demo:'Dane demonstracyjne',offline:'Import lokalny'}[data.mode])
   $('stamp').textContent=date(data.day)
   $('stamp').dateTime=data.day
   if(data.mode!=='demo')$('stamp').append(', '+clock(data.created))
@@ -270,6 +265,7 @@ const stageNames={complete:'Gotowe',running:'W toku',waiting:'Czeka',failed:'Bł
 function showActivity(run){
   activity=run
   const hint=$('scanHint')
+  $('scanLabel').hidden=run?.state==='running'
   $('scan').hidden=!run
   sourceMenu.hidden=!run&&!data.hosted&&$('saved').hidden
   if(!run){
@@ -284,7 +280,7 @@ function showActivity(run){
   const tone=failed?'failed':issues?'warning':run.state
   hint.dataset.tone=$('scan').dataset.tone=tone
   const progress=total?' '+done+'/'+total:''
-  const status=running?'Skan'+progress:failed?'Błąd':issues?'Uwagi ('+issues+')':'Gotowe'
+  const status=running?'Skan'+progress:''
   if(hint.textContent!==status)hint.textContent=status
   $('runTitle').textContent=running?'Skan w toku'+progress:failed?'Skan przerwany':issues?'Skan zakończony z uwagami':'Skan zakończony'
   const start=new Date(run.started).toLocaleDateString('pl-PL',{timeZone:'Europe/Warsaw',day:'numeric',month:'short'})
@@ -361,6 +357,7 @@ ${vendorJS}
 ${guideJS}
 ${mailJS}
 ${navigationJS}
+${reminderJS}
 
 let accepted=[],selectedKey=null,reviews=[],messageTimer,epoch=0
 const saving=new Set()
@@ -387,6 +384,7 @@ function rebuild(){
   if(['leady','crm'].includes(main.dataset.view))renderLeads(accepted,selectedKey,data)
   if(main.dataset.view==='instrukcja')renderGuide(pending,data)
   if(main.dataset.view==='szkice')renderMail(accepted,pending,selectedKey,data)
+  tasks.render()
   updateLinks()
 }
 async function syncReviews(){
@@ -451,6 +449,7 @@ savedResults()
 route({initial:true})
 completeScan(activity)
 syncReviews()
+tasks.sync()
 
 
 if(data.hosted){
@@ -494,7 +493,7 @@ if(data.hosted){
       const changed=data.localVersion?current.version!==data.localVersion:current.created!==data.created
       if(changed&&current.activity?.state!=='running')await loadResults()
       completeScan(current.activity)
-      await syncReviews()
+      await Promise.all([syncReviews(),tasks.sync()])
       $('lastCheck').dataset.error='false'
       $('lastCheck').textContent='Sprawdzono '+clock(Date.now(),true)
       $('checkStatus').dataset.error='false'

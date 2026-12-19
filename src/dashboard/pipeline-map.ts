@@ -1,3 +1,4 @@
+import {icpDescription,scoringDescription} from './scoring.ts'
 // Route cards and table tabs share the same signalType classification.
 const triggers=[
   ['mysli','Myśli o dotacji','planuje wniosek','#0B5FD6','#E8F0FD','#0848A6'],
@@ -8,6 +9,13 @@ const triggers=[
 const down='<div class="down" aria-hidden="true">↓</div>'
 export const mapHTML=`
 <section id="flow" aria-labelledby="pipeline">
+  <div class="profile-bar">
+    <div><h3>Profil idealnego klienta · ICP</h3>
+      <p>${icpDescription}</p>
+      <details><summary>Jak liczymy punkty?</summary><p>${scoringDescription}</p></details>
+    </div>
+    <a class="agenda-link" data-page="przypomnienia"><strong>Przypomnienia →</strong><span id="taskSummary"></span></a>
+  </div>
   <div class="flow-top">
     <h2 id="pipeline">Pipeline GTM · od publicznego sygnału do klienta, który poleca</h2>
     <a data-page="instrukcja" class="flow-help">Jak zacząć? →</a>
@@ -55,6 +63,14 @@ export const mapHTML=`
 </section>`
 export const mapCSS=`
 #flow{background:white;border:1px solid #E5E7EB;border-radius:12px;padding:24px}
+.profile-bar{display:flex;align-items:center;justify-content:space-between;gap:24px;padding-bottom:14px;border-bottom:1px solid #E5E7EB;margin-bottom:16px}
+.profile-bar h3{margin:0;font-size:15px}
+#flow .profile-bar p{margin:4px 0 6px;max-width:880px}
+.profile-bar summary{font-weight:600;font-size:12px;color:#0B5FD6;width:fit-content}
+.agenda-link{flex:none;padding:14px 16px;display:grid;gap:6px;border-radius:10px;background:#F3F7FE;color:#0848A6;text-decoration:none}
+.agenda-link:hover{box-shadow:0 0 0 1px #0B5FD6}
+#taskSummary{font-size:12px;color:#374151}
+@media(max-width:820px){.profile-bar{flex-direction:column;align-items:stretch;gap:12px}}
 .flow-top{display:flex;align-items:baseline;gap:12px;justify-content:space-between}
 .flow-help{font:600 12px Inter,sans-serif;cursor:pointer;color:#0B5FD6;background:transparent;border:0;padding:4px;flex-shrink:0}
 #pipeline{margin:0;font-size:18px;font-weight:700}

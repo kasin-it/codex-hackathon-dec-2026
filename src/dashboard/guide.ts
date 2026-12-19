@@ -5,24 +5,25 @@ export const guideHTML=String.raw`
     <ol>
       <li>
         <h3>Wybierz sygnał na grafie</h3>
-        <p>Na <a data-page="flow" href="#flow">grafie</a> kliknij „Nie dostał dotacji”. Otworzy się kolejka z filtrem „Bez dotacji”.</p>
+        <p>Nad <a data-page="flow" href="#flow">grafem</a> sprawdź profil idealnego klienta (ICP). Kliknij „Nie dostał dotacji”, żeby otworzyć kolejkę z filtrem „Bez dotacji”.</p>
         <a class="guide-start" data-page="sygnaly" data-filter="niedostal" href="#sygnaly">Otwórz sygnały bez dotacji →</a>
       </li>
       <li>
-        <h3>Znajdź wniosek</h3>
-        <p>Wpisz w wyszukiwarce <strong id="guide-query">nazwę organizacji</strong>. Kliknij tytuł projektu, żeby otworzyć brief przed podjęciem decyzji.</p>
+        <h3>Ustal priorytet i znajdź wniosek</h3>
+        <p>Na stronach „Sygnały” i „Leady i brief” możesz sortować od najwyższej oceny. Wpisz w wyszukiwarce sygnałów <strong id="guide-query">nazwę organizacji</strong>. Kliknij tytuł projektu i sprawdź w briefie, za co przyznano punkty w skali 0–100.</p>
       </li>
       <li>
         <h3>Sprawdź wynik i kolejny nabór</h3>
         <p>Otwórz źródło w sekcji „Dlaczego teraz”. Porównaj numer wniosku i decyzję. Jeśli widzisz kolejny nabór, sprawdź w regulaminie termin i typ uprawnionego wnioskodawcy.</p>
       </li>
       <li>
-        <h3>Oceń kontakt i zapisz decyzję</h3>
-        <p>Sprawdź, kto odpowiada za projekt i czy masz zgodę na kontakt. „Akceptuj sygnał” zapisuje lead bez wysyłki maila. Jeśli temat nie pasuje, wróć do tabeli i wybierz „Odrzuć”.</p>
+        <h3>Zapisz decyzję i zaplanuj kolejny krok</h3>
+        <p>Sprawdź osobę odpowiedzialną za projekt i zgodę na kontakt. „Akceptuj sygnał” zapisuje lead bez wysyłki maila. Jeśli temat nie pasuje, wróć do tabeli i wybierz „Odrzuć”.</p>
+        <p id="guide-followup">W briefie kliknij „Zaplanuj follow-up”. Ustaw datę i wpisz do 240 znaków, np. „Sprawdzić nowy regulamin”. W <a data-page="przypomnienia" href="#przypomnienia">przypomnieniach</a> możesz zmienić termin lub oznaczyć zadanie jako wykonane.</p>
       </li>
       <li>
         <h3>Przekaż brief do CRM</h3>
-        <p>Otwórz „Zobacz szkic maila”, żeby przeczytać propozycję bez wysyłki. Na karcie leada kliknij „Historia i CRM”, a potem „Kopiuj brief”. Wklej go do rekordu organizacji w swoim CRM. Jeśli kontakt jest wstrzymany, najpierw wyjaśnij wskazane przyczyny.</p>
+        <p>Jeśli masz dostępny szkic, przeczytaj go przed rozmową. Kliknij „Historia i CRM”, a potem „Kopiuj brief”. Wklej go do rekordu organizacji w swoim CRM. Prywatna notatka z przypomnienia zostaje w panelu.</p>
       </li>
     </ol>
     <aside>
@@ -38,7 +39,7 @@ export const guideHTML=String.raw`
       </article>
       <article>
         <h3>Brakuje wyników?</h3>
-        <p>Sprawdź status źródła, pozostały limit i szczegóły ostatniego skanu.</p>
+        <p>Rozwiń „Skan”, żeby sprawdzić ostrzeżenia. W „Narzędziach” znajdziesz status źródła i pozostały limit.</p>
         <a data-page="narzedzia" href="#narzedzia">Narzędzia i konfiguracja →</a>
       </article>
     </aside>
@@ -76,6 +77,7 @@ export const guideJS=String.raw`
 ;(()=>{
   const byId=id=>document.getElementById(id)
   window.renderGuide=(pending,data)=>{
+    byId('guide-followup').hidden=!data.hosted
     const candidates=pending.filter(r=>r.lane==='retry'&&r.contacts?.length&&!r.ambiguous&&
       !r.reasons.some(reason=>['opt-out','conflicting decision or identity','pilot profile'].includes(reason)))
     const row=candidates.find(r=>/\bSWPS\b/i.test(r.org))||candidates.find(r=>r.call)||candidates[0]

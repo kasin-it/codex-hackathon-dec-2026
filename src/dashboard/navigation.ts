@@ -1,13 +1,13 @@
 const pages=[
-  ['flow','Graf'],['sygnaly','Sygnały'],['leady','Leady i brief'],['szkice','Szkice maili'],['crm','CRM'],
+  ['flow','Graf'],['sygnaly','Sygnały'],['leady','Leady i brief'],['przypomnienia','Przypomnienia'],['szkice','Szkice maili'],['crm','CRM'],
   ['narzedzia','Narzędzia'],['instrukcja','Jak zacząć?']
 ]
 export const navHTML=`<nav id="pages" aria-label="Nawigacja po dashboardzie">
-  ${pages.map(([slug,name])=>`<a data-page="${slug}">${name}</a>`).join('')}
+  ${pages.map(([slug,name])=>`<a data-page="${slug}">${name}${slug==='przypomnienia'?'<span id="taskCount" hidden></span>':''}</a>`).join('')}
 </nav>`
 
 export const navCSS=`
-#pages{display:flex;max-width:1360px;padding:0 32px;margin:auto;gap:26px;align-items:center}
+#pages{display:flex;flex-wrap:wrap;max-width:1360px;padding:0 32px;margin:auto;gap:26px;align-items:center}
 #pages a{position:relative;display:block;padding:11px 0 13px;color:var(--sub);font-weight:600;text-decoration:none;font-size:13px}
 #pages a:last-child{margin-left:auto;color:var(--blue)}
 #pages a:hover,#pages [aria-current=page]{color:var(--blue)}
@@ -53,11 +53,12 @@ function updateLinks(){
   }
 }
 function route({restore=false,initial=false}={}){
+  if($('followDialog').open)$('followDialog').close()
   const {page,filter,key}=pageAddress()
   main.dataset.view=page
   for(const [name,section] of views)section.hidden=name!==page
   const active=navLinks.find(a=>a.dataset.page===page)
-  document.title=active.textContent+' · Waterflow GTM'
+  document.title=active.firstChild.textContent+' · Waterflow GTM'
   if(page==='leady'||page==='crm'||page==='szkice')selectedKey=key
   if(page==='sygnaly'){
     if(restore&&history.state?.queue)restoreQueue(history.state.queue)

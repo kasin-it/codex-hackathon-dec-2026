@@ -51,4 +51,19 @@ test.describe('Waterflow SDR',()=>{
     for(const name of ['Zynt','Loopster','BetterContact','Resend','E2E.com i Playwright'])
       await expect(screen.getByRole('heading',name)).toBeVisible()
   })
+
+  test('a dated internal reminder opens in the agenda and can be completed',async({app,screen})=>{
+    const note='Sprawdź regulamin konkursu'
+    await app.open('/dashboard/sygnaly?filtr=niedostal')
+    await screen.getByRole('button',project).tap()
+    await screen.getByRole('button','Zaplanuj follow-up').tap()
+    await screen.getByPlaceholder('Co chcesz sprawdzić?').fill(note)
+    await screen.getByRole('button','Zapisz przypomnienie').tap()
+    await expect(screen.getByRole('button','Edytuj follow-up')).toBeVisible()
+    await app.open('/dashboard/przypomnienia')
+    await expect(screen.getByText(note)).toBeVisible()
+    await screen.getByRole('button','Wykonane').tap()
+
+    await expect(screen.getByText(note)).not.toBeVisible()
+  })
 })

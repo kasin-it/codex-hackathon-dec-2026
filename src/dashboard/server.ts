@@ -2,6 +2,7 @@ import { readActivity } from '../activity.ts'
 import {createServer} from 'node:http'
 import {Readable} from 'node:stream'
 import {reviewEndpoint} from './reviews.ts'
+import {followupEndpoint} from './followups.ts'
 import {readFileSync,statSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {warsawDay} from '../pipeline.ts'
@@ -13,7 +14,7 @@ const mirror=process.env.WATERFLOW_MIRROR==='1'
 const port=Number(process.env.WATERFLOW_PORT||3030)
 const hosts=new Set(['127.0.0.1:'+port,'localhost:'+port])
 const pages=new Set(['/','/dashboard','/dashboard/sygnaly','/dashboard/leady','/dashboard/crm',
-  '/dashboard/szkice','/dashboard/narzedzia','/dashboard/instrukcja'])
+  '/dashboard/szkice','/dashboard/przypomnienia','/dashboard/narzedzia','/dashboard/instrukcja'])
 const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff',
   'X-Frame-Options':'DENY','Cross-Origin-Resource-Policy':'same-origin','Referrer-Policy':'no-referrer'}
 const server=createServer(async(req,res)=>{
@@ -24,13 +25,14 @@ const server=createServer(async(req,res)=>{
   if(!hosts.has(req.headers.host||'')||req.headers['sec-fetch-site']==='cross-site'&&req.headers['sec-fetch-mode']!=='navigate')
     return reply(403,'Forbidden')
   try{
-    if(req.url==='/dashboard/reviews'){
+    if(req.url==='/dashboard/reviews'||req.url==='/dashboard/followups'){
       if(req.method!=='GET'&&req.method!=='POST')return reply(405,'Method not allowed')
       const request=new Request('http://'+req.headers.host+req.url,{
         method:req.method,headers:req.headers as Record<string,string>,
         ...(req.method==='POST'?{body:Readable.toWeb(req) as ReadableStream<Uint8Array>,duplex:'half'}:{})
       })
-      const response=await reviewEndpoint(request,mirror?undefined:root)
+      const endpoint=req.url==='/dashboard/reviews'?reviewEndpoint:followupEndpoint
+      const response=await endpoint(request,mirror?undefined:root)
       return reply(response.status,await response.text(),'application/json')
     }
     if(req.method!=='GET'&&req.method!=='HEAD')return reply(405,'Method not allowed')
