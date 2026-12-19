@@ -101,3 +101,40 @@ test('curated work details must still match a single current staff entry with th
     assert.deepEqual(failures,['uwb.edu.pl'])
   }
 })
+
+test('a temporary university outage can recover on one bounded retry',async t=>{
+  const {directory:saved}=await import('../src/sources.ts')
+  const office=saved().find(row=>row.org==='Uniwersytet w Białymstoku'&&row.role==='Head of project office')!
+  let attempts=0
+  directory(t,url=>{
+    if(url.hostname==='radon.nauka.gov.pl')return page([school])
+    if(++attempts===1)return new Response('temporary failure',{status:503})
+    return new Response(`<div class="card"><h2>${office.contact} – kierownik</h2><p>${office.email}</p><p>+${office.phone}</p></div>`)
+  })
+  const rows=await enrichContacts([office],fail)
+  assert.equal(attempts,2)
+  assert.equal(rows.length,1)
+  assert.equal(rows[0].url,office.url)
+})
+
+test('access restrictions, invalid certificates and missing entries fail once with safe diagnostics',async t=>{
+  const errors:string[]=[]
+  const failures=[
+    ()=>new Response('private response body',{status:403}),
+    ()=>new Response('rate limited',{status:429}),
+    ()=>{throw new TypeError('fetch failed',{cause:{code:'UNABLE_TO_VERIFY_LEAF_SIGNATURE'}})},
+    ()=>new Response('layout changed'),
+    ()=>{throw Error('private response body',{cause:{code:'private response code'}})},
+  ]
+  let index=0
+  const calls=directory(t,url=>url.hostname==='radon.nauka.gov.pl'?page([school]):failures[index]())
+  for(;index<failures.length;index++){
+    const rows=await enrichContacts([{org:'Uniwersytet w Białymstoku'}],(name,error)=>{
+      assert.equal(name,'uwb.edu.pl')
+      errors.push((error as Error).message)
+    })
+    assert.deepEqual(rows,[])
+  }
+  assert.equal(calls.filter(url=>url.hostname==='uwb.edu.pl').length,failures.length)
+  assert.deepEqual(errors,['HTTP 403','HTTP 429','UNABLE_TO_VERIFY_LEAF_SIGNATURE','no verified entry','unavailable'])
+})

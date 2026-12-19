@@ -1,3 +1,5 @@
+import { checkResend } from './resend-setup.ts'
+import { scrapeZynt,scrapeZyntTimelines } from './zynt.ts'
 import { remaining } from './pilot.ts'
 import type { Update } from './activity.ts'
 import type { Pilot } from './pilot.ts'
@@ -55,6 +57,7 @@ export async function collect(input:Input,archiveAudio=false,options:{update?:Up
       update?.(name,warnings.some(w=>w===name||w.startsWith(name+'.'))?'warning':'complete',counts[name],detail)
     }
   }
+  const mail=process.env.RESEND_API_KEY?checkResend():null
   const jobs=optional('jobs',scrapeJobBoards)
   const podcasts=optional('podcasts',fail=>scrapePodcasts(fail,archiveAudio,{scheduled,counts,
     reserveMinutes:pilot?(id,minutes)=>pilot.reserve('podcasts',id,minutes):undefined}))
@@ -85,12 +88,31 @@ export async function collect(input:Input,archiveAudio=false,options:{update?:Up
       update?.('loopster',result.warning?'warning':'complete',counts.loopster,'Limit pilotażu · pozostało '+result.left+' z 25 pobrań')
     }catch{warn('loopster');update?.('loopster','warning')}
   }else update?.('loopster','disabled',undefined,'Uruchamiany w chmurze')
+  if(process.env.ZYNT_API_KEY?.trim()){
+    update?.('zynt','running')
+    const existing=data.signals
+    const feed=await scrapeZynt({existing}).catch(()=>{warn('zynt.signals');return null})
+    if(feed)existing.push(...feed.signals)
+    const timeline=await scrapeZyntTimelines({existing}).catch(()=>{warn('zynt.timeline');return null})
+    if(timeline?.failed)warn('zynt.timeline')
+    if(timeline)existing.push(...timeline.signals)
+    counts.zyntReceived=feed?.received??0
+    counts.zyntTimeline=timeline?.received??0
+    counts.zynt=(feed?.signals.length??0)+(timeline?.signals.length??0)
+    const limited=feed?.truncated||timeline?.truncated
+    const issue=warnings.some(k=>k.startsWith('zynt.'))
+    update?.('zynt',issue?'warning':'complete',counts.zynt,
+      'Sprawdzono sygnałów: '+counts.zyntReceived+' · wpisów organizacji: '+counts.zyntTimeline+
+      (limited?' · osiągnięto limit stron':'')+(issue?' · niepełny odczyt':''))
+  }else update?.('zynt','disabled',undefined,'Brak klucza API')
   update?.('contacts','running')
   const contacts=await enrichContacts([...data.signals,...data.clients],feed=>warn('contacts.'+feed))
     .catch(()=>{warn('contacts');return []})
   counts.contacts=contacts.length
+  counts.registryContacts=contacts.filter(c=>c.url.startsWith('https://radon.nauka.gov.pl/')).length
+  counts.officeContacts=contacts.length-counts.registryContacts
   const contactFailures=warnings.filter(w=>w.startsWith('contacts.'))
-  update?.('contacts',warnings.some(w=>w.startsWith('contacts'))?'warning':'complete',contacts.length,contactFailures.map(s=>s.slice(9)).join(', ')||undefined)
+  update?.('contacts',warnings.some(w=>w.startsWith('contacts'))?'warning':'complete',contacts.length,'RAD-on: '+counts.registryContacts+' · strony instytucji: '+counts.officeContacts+(contactFailures.length?' · brak: '+contactFailures.map(s=>s.slice(9)).join(', '):''))
   if(pilot){
     try{
       update?.('bettercontact','running')
@@ -111,5 +133,14 @@ export async function collect(input:Input,archiveAudio=false,options:{update?:Up
       counts.podcastLeft=remaining('podcasts',audio)
     }catch{warn('pilot')}
   }
+  if(mail){
+    update?.('resend','running')
+    const {access,mode}=await mail
+    const usable=['restricted','domains'].includes(access)&&mode==='manual'
+    if(!usable&&mode!=='test')warn('resend')
+    update?.('resend',usable?'complete':mode==='test'?'disabled':'warning',undefined,
+      usable?'Nadawca skonfigurowany. Wysyłka wyłącznie po ręcznym zatwierdzeniu.':
+      mode==='test'?'Tylko symulator':'Nie udało się potwierdzić konfiguracji.')
+  }else update?.('resend','disabled',undefined,'Brak klucza w tym środowisku')
   return {data,failed,counts,contacts,warnings}
 }

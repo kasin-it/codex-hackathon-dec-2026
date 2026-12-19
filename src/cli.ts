@@ -1,3 +1,4 @@
+import { parseEnv } from 'node:util'
 import { startActivity,readActivity } from './activity.ts'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, existsSync, renameSync, writeFileSync, rmSync } from 'node:fs'
@@ -123,7 +124,7 @@ async function main(){
       const query=options.find(option=>option!=='--changes')
       const changed=options.includes('--changes')?new Set(batch.changedKeys):null
       const filtered=batch.rows.filter(r=>(!changed||changed.has(r.key))&&
-        (!query||r.lane===query||r.org.toLowerCase().includes(query.toLowerCase())))
+        (!query||r.lane===query||(query==='zynt'&&r.signal?.id.startsWith('zynt:'))||r.org.toLowerCase().includes(query.toLowerCase())))
       return json(filtered.map(r=>({key:r.key,lane:r.lane,org:r.org,kind:r.signal?.kind,call:r.call?.title,status:existsSync(receipt(root,r))?'attempted':r.status,action:r.action})))
     }
     case 'show':{
@@ -149,6 +150,12 @@ async function main(){
       const saved=batch.rows.find(r=>r.key===arg)
       if(!row||!saved||flag!=='--approve'||row.revision!==approval||row.status!=='review'||digest(saved)!==digest(row))
         throw Error('Review the exact draft, source, permission, deadline and eligibility first')
+      const envFile=join(root,'resend.env')
+      if(existsSync(envFile)&&!process.env.WATERFLOW_MAIL_PROVIDER&&!process.env.RESEND_API_KEY&&!process.env.SMTP_HOST){
+        const env=parseEnv(readFileSync(envFile,'utf8'))
+        for(const name of ['RESEND_API_KEY','RESEND_FROM','RESEND_REPLY_TO'])
+          if(env[name]&&process.env[name]===undefined)process.env[name]=env[name]
+      }
       try{return json({accepted:await deliver(root,row,approval,mailTransport(approval))})}
       finally{refreshDashboard(batch)}
     }

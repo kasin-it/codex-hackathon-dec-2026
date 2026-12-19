@@ -136,3 +136,19 @@ test('mobile shows failed scan, preserves last status offline and closes with Es
   await expect(page.locator('.sourceSheet')).toBeHidden()
   await expect(page.locator('.sources summary')).toBeFocused()
 })
+test('Zynt activities show the detection date and stay in monitoring',async({page})=>{
+  const state=await hosted(page)
+  state.data.rows.push({key:'new-zynt',org:'Instytut',signal:{kind:'context',id:'zynt:example',title:'Zynt · FENG',
+    at:'2026-12-17',url:'https://example.org/article',evidence:'Wymaga potwierdzenia.'},
+    lane:'monitor',changed:true,reasons:['no current actionable event'],contacts:[]})
+  state.data.counts.zynt=1
+  state.data.counts.zyntTimeline=100
+  await page.reload()
+  await page.locator('#lanes [data-lane=zynt]').click()
+  await expect(page.locator('#total')).toHaveText('1')
+  await expect(page.locator('#record')).toContainText('Data wykrycia')
+  await expect(page.locator('#record')).toContainText('Zynt · FENG')
+  await expect(page.locator('#record')).toContainText('Kontakt wstrzymany')
+  await page.locator('.sources summary').click()
+  await expect(page.locator('#sources')).toContainText('Zynt · sprawdzone wpisy organizacji100')
+})

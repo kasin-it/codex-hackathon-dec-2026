@@ -9,3 +9,7 @@ On 19 December 2026 the [sponsor assessment](../Waterflow-tools.md) recommended 
 On 19 December 2026 the owner chose [Civitas](../../fixtures/civitas.json) for matching tests. The pilot has no delivery permission or confirmed customer relationship. The new [local dashboard](../../README.md#local-dashboard-and-pilot) shows evidence and next steps. It has no send button. This replaces the earlier meeting request in the award draft with a reply by email. Calendar integration is deferred. Resend is the preferred CLI transport for individually approved messages. Live delivery remains untested.
 
 [Decision log](index.md) · [Four grant paths](grant-paths.md) · [Agent and tools](agent-and-tools.md)
+
+## Resend verification
+
+On 19 December 2026 the owner provided a sender on waterflow.app and authorized one message to Resend’s delivery simulator. Resend accepted that synthetic message. The sending-only API key cannot enumerate verified domains. Routine checks read configuration and access status without sending. Outreach remains manual, with a reviewer checking permission, recipient and the exact message revision. The test did not contact any prospect.

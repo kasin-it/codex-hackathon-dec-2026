@@ -6,7 +6,7 @@ import type { DashboardActivity } from './dashboard/render.ts'
 const labels={
   decisions:'Decyzje grantowe',signed:'Podpisane umowy',calls:'Otwarte nabory',intent:'Plany i rekrutacje',
   jobs:'Oferty pracy',loopster:'Loopster',podcasts:'Podcasty i transkrypcje',
-  contacts:'Katalogi kontaktów',bettercontact:'BetterContact',save:'Zapis wyników'
+  zynt:'Zynt',contacts:'Kontakty publiczne',bettercontact:'BetterContact',resend:'Resend',save:'Zapis wyników'
 }
 type Stage=DashboardActivity['stages'][number]
 export type Update=(id:keyof typeof labels,state:Stage['state'],count?:number,detail?:string,total?:number)=>void

@@ -419,7 +419,7 @@ let {rows,clients,activity} = data
 let profiles,searchIndex
 const lanes = {
   all:'Wszystkie', award:'Dofinansowanie', retry:'Po odmowie',
-  intent:'Plany złożenia wniosku', alert:'Nowe nabory', monitor:'Obserwacja',jobs:'Rekrutacje',podcasts:'Podcasty',contacts:'Z kontaktem',loopster:'Loopster',bettercontact:'BetterContact'
+  intent:'Plany złożenia wniosku', alert:'Nowe nabory', monitor:'Obserwacja',jobs:'Rekrutacje',podcasts:'Podcasty',contacts:'Z kontaktem',zynt:'Zynt',loopster:'Loopster',bettercontact:'BetterContact'
 }
 const kinds = {
   signed:'Podpisana umowa',selected:'Projekt wybrany',rejected:'Odmowa',
@@ -472,6 +472,7 @@ const date = day=>new Date(day+'T00:00:00Z').toLocaleDateString('pl-PL',{day:'nu
 const labels = keys=>keys.map(k=>Object.hasOwn(topics,k)?topics[k]:k).join(', ')
 const urgent = row=>row.signal?.expires || row.call?.deadline
 function belongs(row,id){
+  if(id==='zynt')return row.signal?.id.startsWith('zynt:')
   if(id==='loopster')return row.signal?.id.startsWith('job:loopster:')
   if(id==='bettercontact')return row.contacts?.some(c=>c.provider==='BetterContact'&&c.candidate)
   if(id==='contacts')return !!row.contacts?.length
@@ -480,6 +481,7 @@ function belongs(row,id){
   return id==='all'||row.lane===id
 }
 function flag(row){
+  if(belongs(row,'zynt'))return el('span','flag',icon('monitor'),'Zynt · obserwacja')
   if(belongs(row,'jobs'))return el('span','flag',icon('jobs'),row.signal.id.startsWith('job:loopster:')?'Loopster · rekrutacja':'Rekrutacja')
   if(belongs(row,'podcasts'))return el('span','flag',icon('podcasts'),'Podcast')
   return el('span','flag',icon(row.lane),row.lane==='monitor'?'Obserwacja':row.lane==='alert'?'Nowy nabór':kinds[row.signal.kind])
@@ -492,10 +494,13 @@ $('back').prepend(icon('back'))
 const clock=(stamp,seconds=false)=>new Date(stamp).toLocaleTimeString('pl-PL',{timeZone:'Europe/Warsaw',hour:'2-digit',minute:'2-digit',second:seconds?'2-digit':undefined})
 const sourceNames={
   decisions:'Decyzje',signed:'Podpisane umowy',calls:'Nabory',intent:'Nabory partnerów i oferty BLDG',jobs:'Oferty z pozostałych stron karier',
-  loopster:'Oferty z Loopster po filtrach',podcasts:'Odcinki podcastów',contacts:'Kontakty z katalogów',
+  'zynt.timeline':'Zynt · publikacje organizacji','zynt.signals':'Zynt · sygnały',resend:'Resend',
+  zynt:'Zynt · dopasowania grantowe',loopster:'Oferty z Loopster po filtrach',podcasts:'Odcinki podcastów',contacts:'Kontakty publiczne',
   bettercontact:'Adresy z BetterContact do weryfikacji',save:'Zapis wyników'
 }
 const processingNames={
+  zyntReceived:'Zynt · sprawdzone sygnały',zyntTimeline:'Zynt · sprawdzone wpisy organizacji',
+  registryContacts:'RAD-on · ogólne kontakty uczelni',officeContacts:'Oficjalne strony instytucji i firm',
   loopsterLeft:'Loopster · pozostałe pobrania',bettercontactLeft:'BetterContact · pozostałe wyszukiwania',
   podcastLeft:'Pozostały czas w pilotażu (min)',podcastPublished:'Transkrypcje wydawcy',podcastTranscribed:'Transkrypcje automatyczne',podcastPending:'Odcinki w kolejce',
   podcastChunks:'Przetworzone fragmenty',podcastBudget:'Dzienny limit transkrypcji (min)',
@@ -594,7 +599,8 @@ function filters(){
     }
     const count=rows.filter(r=>belongs(r,id)).length
     if(!count&&(id==='bettercontact'||id==='loopster'))continue
-    const symbol=id==='bettercontact'?'contacts':id==='loopster'?'jobs':id
+    if(id==='zynt'&&!count&&data.counts.zynt===undefined)continue
+    const symbol=id==='zynt'?'monitor':id==='bettercontact'?'contacts':id==='loopster'?'jobs':id
     const b=el('button','filter',icon(symbol),title,el('span','num',fmt(count)))
     b.dataset.lane=id
     b.onclick=()=>select(id,null)
@@ -641,6 +647,7 @@ function nextAction(row){
   if(row.attempted)return 'Sprawdź wynik poprzedniej próby kontaktu w rejestrze wysyłek.'
   if(row.reasons.includes('opt-out'))return 'Uszanuj rezygnację i wyklucz organizację z kontaktu.'
   if(row.reasons.includes('conflicting decision or identity'))return 'Porównaj decyzje źródłowe i potwierdź tożsamość wnioskodawcy.'
+  if(belongs(row,'zynt'))return 'Otwórz publikację i sprawdź rolę organizacji. Data wykrycia przez Zynt może różnić się od daty zdarzenia.'
   if(belongs(row,'jobs'))return 'Sprawdź, czy oferta jest aktualna i jaki zespół zajmuje się grantami. Rekrutacja nie potwierdza wniosku.'
   if(belongs(row,'podcasts'))return 'Sprawdź wypowiedź i afiliację w źródle. Potwierdź, kto odpowiada za projekt i na jakim jest etapie.'
   switch(row.lane){
@@ -660,6 +667,7 @@ function source(record,call){
     fact('Wnioskodawcy',labels(record.audience||[]))
     fact('Region',record.regions?.join(', '))
   }else{
+    if(record.id.startsWith('zynt:'))fact('Źródło sygnału','Zynt')
     if(record.id.startsWith('job:loopster:'))fact('Źródło oferty','Loopster')
     if(record.id.startsWith('podcast:')){
       if(record.evidence.includes('Transkrypcja automatyczna częściowa'))fact('Materiał','Opis i fragment transkrypcji automatycznej')
@@ -667,7 +675,7 @@ function source(record,call){
       else if(record.evidence.startsWith('PCSS Talks · opis odcinka'))fact('Materiał','Opis odcinka')
       else if(record.evidence.startsWith('Radio Naukowe ·'))fact('Materiał','Transkrypcja wydawcy')
     }
-    fact('Data sygnału',record.at&&date(record.at))
+    fact(record.id.startsWith('zynt:')?'Data wykrycia':'Data sygnału',record.at&&date(record.at))
     fact(record.kind==='context'?'Termin rekrutacji':'Termin dla partnerów',record.expires&&date(record.expires))
     fact('Nr wniosku',record.applicationId)
   }
@@ -714,7 +722,7 @@ function show(row){
       info.append(el('p','candidate',el('b','','BetterContact · do weryfikacji'),candidate.candidate))
     }
     if(/^https?:\/\//i.test(candidate.url)){
-      const a=el('a','','Źródło kontaktu',icon('link'))
+      const a=el('a','',candidate.url.startsWith('https://radon.nauka.gov.pl/')?'RAD-on · rejestr instytucji':'Kontakt na stronie instytucji',icon('link'))
       a.href=candidate.url
       a.target='_blank'
       a.rel='noopener noreferrer'
@@ -737,7 +745,7 @@ function show(row){
 function empty(){
   const filteredOut=$('search').value.trim()||$('changed').checked
   const title=filteredOut?'Brak wyników':client?'Brak dopasowań dla tego profilu':'Brak sygnałów'
-  const hint=filteredOut?'Zmień zapytanie lub wyczyść filtry.':client?'Sprawdź kolejne nabory po następnym skanie.':'Wybierz inny rodzaj sygnału lub uruchom nowy skan.'
+  const hint=filteredOut?'Zmień zapytanie lub wyczyść filtry.':client?'Sprawdź kolejne nabory po następnym skanie.':lane==='zynt'?'Zynt · sprawdzono '+((data.counts.zyntReceived||0)+(data.counts.zyntTimeline||0))+' wpisów. Brak nowych dopasowań grantowych.':'Wybierz inny rodzaj sygnału lub uruchom nowy skan.'
   const box=el('div','empty',icon('monitor'),el('h2','',title),el('p','',hint))
   const reset=el('button','','Wyczyść filtry')
   reset.id='reset'

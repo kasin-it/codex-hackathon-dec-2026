@@ -1,4 +1,5 @@
 import {load} from 'cheerio'
+import {setTimeout as delay} from 'node:timers/promises'
 import {z} from 'zod'
 import type {Signal} from './types.ts'
 import type {Contact} from './pipeline.ts'
@@ -25,10 +26,44 @@ function polishPhone(value?:string|null){
   return /^[1-9]\d{8}$/.test(digits)&&!value.includes('+')?'48'+digits:''
 }
 
+class DirectoryError extends Error {}
+
+// Keep diagnostics useful without exposing names, page text or provider payloads.
+function diagnostic(error:unknown):DirectoryError{
+  if(error instanceof DirectoryError)return error
+  if(error instanceof Error){
+    if(error.name==='TimeoutError')return new DirectoryError('timeout')
+    if(error.name==='AbortError')return new DirectoryError('aborted')
+    const cause=error.cause as NodeJS.ErrnoException|undefined
+    const code=cause?.code
+    if(code&&['ETIMEDOUT','ECONNRESET','ECONNREFUSED','ENOTFOUND','EAI_AGAIN','UND_ERR_CONNECT_TIMEOUT',
+      'UND_ERR_SOCKET','UNABLE_TO_VERIFY_LEAF_SIGNATURE','CERT_HAS_EXPIRED','ERR_TLS_CERT_ALTNAME_INVALID'].includes(code))
+      return new DirectoryError(code)
+    if(cause?.message==='unexpected redirect')return new DirectoryError('redirect')
+  }
+  return new DirectoryError('unavailable')
+}
+
 async function download(url:string,deadline:AbortSignal){
   const res=await fetch(url,{signal:AbortSignal.any([deadline,AbortSignal.timeout(8000)]),redirect:'error'})
-  if(!res.ok)throw Error('HTTP '+res.status)
+  if(!res.ok){
+    await res.body?.cancel()
+    throw new DirectoryError('HTTP '+res.status)
+  }
   return res
+}
+
+// Retry a single read-only page once within the existing overall time limit.
+// Access restrictions, certificate errors and changed staff entries stay final.
+async function directoryPage(url:string,deadline:AbortSignal){
+  const read=async()=>await (await download(url,deadline)).text()
+  try{return await read()}catch(error){
+    const failure=diagnostic(error)
+    if(deadline.aborted||!['timeout','ETIMEDOUT','ECONNRESET','EAI_AGAIN','UND_ERR_CONNECT_TIMEOUT',
+      'UND_ERR_SOCKET','HTTP 502','HTTP 503','HTTP 504'].includes(failure.message))throw failure
+    await delay(350,undefined,{signal:deadline})
+    return read()
+  }
 }
 
 async function institutions(orgs:Org[],deadline:AbortSignal):Promise<Contact[]>{
@@ -125,19 +160,18 @@ export async function enrichContacts(signals:Org[],onFailure?:Failure):Promise<C
   const deadline=AbortSignal.timeout(18000)
   const sources=[civitas,...curated].filter(source=>signals.some(s=>matches(source,s)))
   const jobs=[institutions(signals,deadline),...sources.map(async source=>{
-    const html=await (await download(source.url,deadline)).text()
+    const html=await directoryPage(source.url,deadline)
     const rows='contact' in source?curatedContact(source,html):projectOffice(html)
-    if(!rows.length)throw Error('No verified directory entry')
+    if(!rows.length)throw new DirectoryError('no verified entry')
     return rows
   })]
   const results=await Promise.allSettled(jobs)
   return results.flatMap((result,i)=>{
     if(result.status==='fulfilled')return result.value
     const name=i?new URL(sources[i-1].url).hostname:'radon'
-    // Avoid publishing response bodies, validation payloads or individual names.
-    const error=Error('Public directory unavailable or no verified entries')
-    if(onFailure)onFailure(name,error)
-    else console.warn('Contact check failed',name)
+    const error=diagnostic(result.reason)
+    if(process.env.VERCEL||!onFailure)console.warn('Directory check failed',name,error.message)
+    onFailure?.(name,error)
     return []
   })
 }

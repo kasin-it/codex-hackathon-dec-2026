@@ -24,6 +24,12 @@ export async function checkProviders(env:NodeJS.ProcessEnv, request=fetch){
 
 if(import.meta.main){
   const results=await checkProviders(process.env)
+  if(process.env.RESEND_API_KEY){
+    const {checkResend}=await import('./resend-setup.ts')
+    const mail=await checkResend()
+    console.log('Resend',mail)
+    if(!['restricted','domains'].includes(mail.access))process.exitCode=1
+  }
   console.table(results)
   if(results.some(r=>r.status!==200&&r.status!=='unconfigured'))process.exitCode=1
 }

@@ -77,6 +77,7 @@ function list(rows:Lead[], query='') {
   const lanes = ['award','retry','intent','alert','monitor']
   const matches = lanes.includes(term)
     ? rows.filter(row=>row.lane===term)
+    : term==='zynt'?rows.filter(row=>row.signal?.id.startsWith('zynt:'))
     : term==='loopster'?rows.filter(row=>row.signal?.id.startsWith('job:loopster:'))
     : term==='bettercontact'?rows.filter(row=>!row.reasons.includes('opt-out')&&row.directory.some(c=>c.candidate))
     : term==='jobs'?rows.filter(row=>row.signal?.id.startsWith('job:')||row.signal?.url.startsWith('https://bldg.pl/kariera/'))

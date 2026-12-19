@@ -35,6 +35,9 @@ test('JWT must have valid role, expiration, workspace, issuer, audience and subj
 
 test('fixture tools expose four paths and gate a specific draft revision',async()=>{
   process.env.WATERFLOW_DEMO='1'
+  const status=(await import('../agent/tools/pipeline_status.ts')).default
+  assert.deepEqual(await status.execute({},{session:{auth:{current:await auth('analyst')}}} as never),{mode:'demo',sending:false})
+  await assert.rejects(async()=>status.execute({},{session:{auth:{current:null}}} as never))
   const scan=(await import('../agent/tools/scan_grants.ts')).default
   const list=(await import('../agent/tools/list_leads.ts')).default
   const inspect=(await import('../agent/tools/inspect_lead.ts')).default

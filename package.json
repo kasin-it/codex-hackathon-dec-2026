@@ -6,8 +6,9 @@
     "node": ">=22.18.0"
   },
   "scripts": {
-    "gtm": "node src/cli.ts",
-    "providers": "node --env-file-if-exists=.waterflow/zynt.env --env-file-if-exists=.waterflow/bettercontact.env --env-file-if-exists=.waterflow/loopster.env src/providers.ts",
+    "gtm": "node --env-file-if-exists=.waterflow/zynt.env src/cli.ts",
+    "resend": "node --env-file-if-exists=.waterflow/resend.env src/resend-setup.ts",
+    "providers": "node --env-file-if-exists=.waterflow/resend.env --env-file-if-exists=.waterflow/zynt.env --env-file-if-exists=.waterflow/bettercontact.env --env-file-if-exists=.waterflow/loopster.env src/providers.ts",
     "dashboard:cloud": "WATERFLOW_MIRROR=1 node --env-file=agent/.env.local --env-file=.waterflow/production.env src/dashboard/server.ts",
     "dashboard": "node src/cli.ts dashboard && node src/dashboard/server.ts",
     "test": "node --test tests/*.test.ts",

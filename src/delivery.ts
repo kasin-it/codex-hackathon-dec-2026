@@ -48,7 +48,11 @@ export function resend(revision:string,env:NodeJS.ProcessEnv=process.env,request
 export function mailTransport(revision:string){
   const provider=process.env.WATERFLOW_MAIL_PROVIDER ??
     (process.env.RESEND_API_KEY!==undefined||process.env.RESEND_FROM!==undefined?'resend':'smtp')
-  if(provider==='resend')return resend(revision)
+  if(provider==='resend'){
+    if(!process.env.RESEND_FROM||/@(?:[\w-]+\.)*resend\.dev$/i.test(process.env.RESEND_FROM))
+      throw Error('Set RESEND_FROM to a verified sender before using a reviewed live draft')
+    return resend(revision)
+  }
   if(provider==='smtp')return smtp()
   throw Error('Expected WATERFLOW_MAIL_PROVIDER=resend or smtp')
 }

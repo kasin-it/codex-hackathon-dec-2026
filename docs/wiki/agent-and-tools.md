@@ -21,3 +21,7 @@ On 19 December 2026 the owner authorized cumulative limits of 25 Loopster job re
 Only named staff whose project-office role is confirmed in a current public directory qualify for automatic lookup. The private dashboard marks same-domain deliverable addresses as candidates. It leaves client profiles and permissions unchanged. [Loopster jobs](../loopster.md) stay in monitoring. [Podcast evidence](../podcasts.md) includes at most one short automatic excerpt per PCSS recording, with a timestamp for review.
 
 [Decision log](index.md) · [Four grant paths](grant-paths.md) · [Contact and delivery](outreach.md)
+
+## Zynt and Resend
+
+On 19 December 2026 the owner requested activation of Zynt and Resend. The [Zynt adapter](../zynt.md) reads the account feed and checks five public institutional domains. A dated mention enters monitoring with a source link. [Contact and delivery](outreach.md) describes the one approved Resend test. The dashboard identifies registry contacts separately from official staff and company pages. The agent can inspect these results with `pipeline_status`.

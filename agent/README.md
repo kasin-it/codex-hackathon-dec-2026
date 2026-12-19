@@ -67,3 +67,7 @@ Send follow-ups to `POST /eve/v1/session/$SESSION_ID` with the same headers and 
 ## Scheduled pilot
 
 Set `WATERFLOW_PILOT_ENABLED=1` on production only. Provide `LOOPSTER_API_KEY`, `BETTERCONTACT_API_KEY` and `WATERFLOW_PODCAST_MINUTES_PER_DAY=10` in the same environment. See [job filtering](../docs/loopster.md) and [audio limits](../docs/podcasts.md). The [ledger](../src/pilot.ts) reserves units before making a request. Concurrent requests use a database lock per workspace and provider. A missing result after reservation requires manual reconciliation against provider history. Never delete reservations to retry a timeout. Disable new requests by turning off the pilot. Read-only actions can inspect the most recent saved scan.
+
+## Zynt and Resend
+
+Provide server-only `ZYNT_API_KEY` for the [account feed and institutional publications](../docs/zynt.md). Set server-only `RESEND_API_KEY` and `RESEND_FROM` to enable the read-only Resend access check. The agent's `pipeline_status` tool reads the latest scan and never sends. Only the [reviewed CLI](../README.md#verify-the-contact-and-review-the-draft) can submit an actual draft.

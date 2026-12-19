@@ -31,7 +31,7 @@ export function sourceReport(raw:unknown, today=warsawDay(), interrupted=false) 
   const {day,created,counts,failed,warnings,data}=scan.parse(raw)
   // collect() appends automatic batches after manual records in this exact order.
   const {decisions:d=0,signed:s=0,intent:i=0,calls:c=0,jobs:j=0,podcasts:p=0}=counts
-  const offset=data.signals.length-d-s-i-j-p-(counts.loopster??0)
+  const offset=data.signals.length-d-s-i-j-p-(counts.loopster??0)-(counts.zynt??0)
   if(offset<0||c>data.calls.length) throw Error('Niespójne liczniki skanu')
   const results=data.signals.slice(offset,offset+d)
   const agreements=data.signals.slice(offset+d,offset+d+s)
@@ -49,7 +49,7 @@ export function sourceReport(raw:unknown, today=warsawDay(), interrupted=false) 
     return n?'Pobrano':'Brak wyników'
   }
   const lines=[
-    '# Waterflow · źródła sygnałów poza Zynt','',
+    '# Waterflow · źródła sygnałów','',
     'Skan z **'+day+'** o '+time+' czasu warszawskiego. Liczba zgłoszonych błędów źródeł — **'+failed.length+'**.',
   ]
   if(day!==today)lines.push('**Skan z innego dnia. Uruchom pobieranie ponownie.**')
@@ -91,6 +91,7 @@ export function sourceReport(raw:unknown, today=warsawDay(), interrupted=false) 
     const scope=feed==='podcasts.radio'?'Wypowiedzi gości w transkrypcjach':feed==='podcasts.pcss'?'Opisy wydawcy i transkrypcje automatyczne ('+(counts.podcastTranscribed??0)+')':'Oferty pracy dotyczące grantów'
     lines.push('| '+[link(name,url),n,scope,status(feed,n)].join(' | ')+' |')
   }
+  if(counts.zynt!==undefined)lines.push('| [Zynt](zynt.md) | '+counts.zynt+' | Sygnały sprawdzone: '+counts.zyntReceived+', wpisy organizacji: '+counts.zyntTimeline+'. Tylko do obserwacji | '+(warnings.some(w=>w.startsWith('zynt.'))?'Niepełne dane':'Pobrano')+' |')
   lines.push('','Kontakty z katalogów publicznych i [RAD-on](https://radon.nauka.gov.pl/opendata/polon/institutions) — '+(counts.contacts??0)+'. Wymagają sprawdzenia roli. Liczba ostrzeżeń dotyczących dodatkowych źródeł — '+warnings.length+'.')
   lines.push('','W dniu skanu **'+eligible.length+' z '+c+'** naborów spełniało warunek dat. Pomijamy nabory przed startem i od dnia zamknięcia. Trzeba jeszcze sprawdzić typ wnioskodawcy, temat oraz region.',
     '','**Starsze sygnały — '+old.length+'.** Liczymy informacje o wyborze, podpisaniu umowy lub planie złożenia wniosku sprzed ponad 90 dni bez terminu ważności. Po sprawdzeniu nowszych wersji wniosku [reguły kolejki](../src/pipeline.ts) kierują takie zdarzenia do obserwacji.',
@@ -98,7 +99,7 @@ export function sourceReport(raw:unknown, today=warsawDay(), interrupted=false) 
     '','## Poza automatycznym pobieraniem','',
     '- Tabele pomijają dane wprowadzone ręcznie. Liczba dodatkowych sygnałów — '+offset+', liczba dodatkowych naborów — '+(data.calls.length-c)+'.',
     '- Pozostałe podcasty, webinary i dodatkowe oferty pracy można dodać przez [import treści](../src/imports/README.md).',
-    '- Zynt obsługujemy przez import CSV. Skan lokalny nie wykorzystuje limitów pilotażu. Harmonogram na Vercelu pobiera oferty z [Loopster](loopster.md) i sprawdza brakujące adresy służbowe przez BetterContact.',
+    '- Skan lokalny nie wykorzystuje limitów pilotażu. Harmonogram na Vercelu pobiera oferty z [Loopster](loopster.md) i sprawdza brakujące adresy służbowe przez BetterContact.',
     '','## Aktualizacja','','Uruchom w katalogu projektu. Po niepełnym skanie raport pokazuje wyniki częściowe.','',
     '```sh','npm run gtm -- scan','node src/source-report.ts > docs/Waterflow-zrodla.md','```','')
   return lines.join('\n')
