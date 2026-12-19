@@ -45,7 +45,7 @@ test('fixture tools expose four paths and gate a specific draft revision',async(
   const caller=async (role?:string)=>({session:{auth:{current:role?await auth(role):null}}} as Context)
   const review=await caller('reviewer')
   const analyst=await caller('analyst')
-  assert.deepEqual(await status.execute({},analyst),{mode:'demo',sending:false})
+  assert.partialDeepStrictEqual(await status.execute({},analyst),{mode:'demo',sending:false,blockers:{held:4}})
   await assert.rejects(async()=>status.execute({},await caller()))
   const result=z.object({lanes:z.unknown()}).parse(await scan.execute({},analyst))
   assert.deepEqual(result.lanes,{retry:1,award:1,intent:1,alert:1})

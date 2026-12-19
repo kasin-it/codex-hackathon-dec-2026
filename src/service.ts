@@ -1,4 +1,5 @@
 import { organizationRows, organizationProfile } from './dashboard/organizations.ts'
+import { attemptsByLead } from './delivery.ts'
 import { scoreLeads } from './dashboard/scoring.ts'
 import { readIcp } from './dashboard/icp-store.ts'
 import { sdrBrief } from './sdr-brief.ts'
@@ -78,8 +79,10 @@ export async function dashboardQueue():Promise<Queue|null>{
   const stored=await loadBatch()
   if(stored===null)return null
   const batch=snapshot.parse(stored)
+  const live=queue(batch,serverClients(),warsawDay())
   return {mode:'live',day:batch.day,created:batch.created,counts:batch.counts,activity:await readActivity(),
-    failed:batch.warnings,changedKeys:batch.changedKeys,preparations:batch.preparations,...queue(batch,serverClients(),warsawDay())}
+    failed:batch.warnings,changedKeys:batch.changedKeys,preparations:batch.preparations,...live,
+    attempts:await attemptsByLead(live.rows)}
 }
 
 export async function readQueue(demo:boolean):Promise<Queue|null>{
@@ -183,17 +186,23 @@ export async function agentAction(action:Action,args:Args,scheduled=false):Promi
     const info={mode,day:batch.day,created:batch.created,stale:batch.day!==today,warnings:batch.warnings}
     stage='lead matching'
     // Recheck permissions on every read. Candidate addresses stay separate from client profiles.
-    const entries=organizationRows(queue(batch,clients,today).rows,clients)
+    const raw=queue(batch,clients,today).rows
+    const entries=organizationRows(raw,clients)
     if(action==='organization')return {...info,...organizationProfile(entries,args.query!.trim(),args.page)}
+    stage='delivery history'
+    const attempts=demo||action==='scan'?undefined:await attemptsByLead(args.key?raw.filter(r=>r.key===args.key):raw)
+    const delivery=(key?:string)=>key&&attempts?.has(key)?{delivery:attempts.get(key),attempted:true}:{}
+    stage='lead matching'
     const prepared=currentPreparations(entries,info.stale?undefined:batch.preparations,today)
     if(action==='brief'||action==='briefs'){
       const settings=demo?null:await readIcp().catch(()=>undefined)
       const scores=scoreLeads(entries,batch.day,settings??undefined)
       const details={...info,icpUnavailable:settings===undefined}
-      if(action==='brief')return {...details,...sdrBrief(entries,args.key!,today,info.stale),
+      if(action==='brief')return {...details,...sdrBrief(entries,args.key!,today,info.stale),...delivery(args.key),
         score:scores.get(args.key!),preparation:briefPreparation(prepared.get(args.key!))}
       if(demo)batch.changedKeys=entries.map(e=>e.row.key)
-      return {...details,...listBriefs(entries,batch,today,args,prepared,scores)}
+      const page=listBriefs(entries,batch,today,args,prepared,scores)
+      return {...details,...page,briefs:page.briefs.map(item=>({...item,...delivery(item.key)}))}
     }
     const rows=entries.map(e=>e.row)
     if(action==='scan'){
@@ -212,16 +221,19 @@ export async function agentAction(action:Action,args:Args,scheduled=false):Promi
       for(const row of rows)lanes[row.lane]=(lanes[row.lane]??0)+1
       return {...info,saved:!demo,partial:false,failed:[],counts:batch.counts,lanes,...list(rows)}
     }
-    if(action==='list')return {...info,...list(rows,args.query?.trim())}
+    if(action==='list'){
+      const page=list(rows,args.query?.trim())
+      return {...info,...page,leads:page.leads.map(item=>({...item,...delivery(item.key)}))}
+    }
     const row=rows.find(item=>item.key===args.key)
     if(!row)return {...info,error:'Unknown lead. List the latest matches.'}
-    if(action==='show')return {...info,...inspect(row)}
+    if(action==='show')return {...info,...inspect(row),...delivery(row.key)}
     if(info.stale||args.revision!==row.revision)
       return {...info,error:'Stale or changed evidence. Refresh the scan and review the current revision.'}
     const generated=prepared.get(row.key)
     const draft=generated?.draft??row.draft
     if(!draft)return {...info,...brief(row),reasons:row.reasons,error:'Draft unavailable for this lead.'}
-    return {...info,...brief(row),reasons:row.reasons,previewOnly:true,sendAllowed:false,model:generated?.model,draft}
+    return {...info,...brief(row),...delivery(row.key),reasons:row.reasons,previewOnly:true,sendAllowed:false,model:generated?.model,draft}
   } catch {
     await activity?.finish(false)
     // Database URLs, private blob paths, client records and raw validation errors

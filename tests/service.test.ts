@@ -2,7 +2,9 @@ import assert from 'node:assert/strict'
 import { tempDir } from './temp-dir.ts'
 import test, { type TestContext } from 'node:test'
 import { z } from 'zod'
-import { agentAction } from '../src/service.ts'
+import { agentAction, dashboardQueue } from '../src/service.ts'
+import { dashboardData } from '../src/dashboard/render.ts'
+import { deliver } from '../src/delivery.ts'
 import { loadBatch, saveBatch } from '../src/storage.ts'
 import { warsawDay } from '../src/pipeline.ts'
 
@@ -90,6 +92,24 @@ test('untrusted arguments and malformed configuration cannot inject profiles or 
   await assert.rejects(agentAction('list',{clients:[]}),/Invalid/)
   // @ts-expect-error Sending is intentionally not an agent action.
   await assert.rejects(agentAction('send',{}),/Invalid/)
+})
+
+test('agent and hosted dashboard see a CLI delivery without exposing the provider receipt',async t=>{
+  isolate(t)
+  await saveBatch(snapshot)
+  process.env.WATERFLOW_CLIENTS_JSON=JSON.stringify([{id:'test',org:'Example 0',contact:'Tester',
+    email:'owner@example.org',role:'Lead',roleSource:'https://example.org/staff',roleVerified:true,
+    permission:'granted',purposes:['intent'],consentRef:'fixture'}])
+  const [row]=(await dashboardQueue())!.rows
+  await deliver(process.env.WATERFLOW_DIR!,row,row.revision,async()=>'private-provider-id')
+  const details=lead.parse(await agentAction('show',{key:row.key}))
+  const page=list.parse(await agentAction('list',{}))
+  const view=dashboardData((await dashboardQueue())!,false)
+  for(const entry of [details,page.leads[0],view.rows[0]]){
+    assert.equal(entry.delivery,'accepted')
+    assert.equal(entry.attempted,true)
+    assert.doesNotMatch(JSON.stringify(entry),/private-provider-id/)
+  }
 })
 test('stale evidence blocks a preview even with the current revision',async t=>{
   isolate(t)

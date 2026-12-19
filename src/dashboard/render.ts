@@ -1,4 +1,5 @@
 import { previewMail } from './mail-copy.ts'
+import { blockerSummary } from '../blockers.ts'
 import { briefPreparation, currentPreparations, type Preparation } from '../preparation.ts'
 import { rankContacts } from '../directory/rank.ts'
 import { scenarioOf } from '../sdr-brief.ts'
@@ -8,7 +9,7 @@ import { defaultIcp, type Icp } from './icp.ts'
 import { readIcp } from './icp-store.ts'
 import { vendorConfig, vendorCounts } from './vendors.ts'
 import { template } from './template.ts'
-import { warsawDay, type Input, type Lead } from '../pipeline.ts'
+import { digest, warsawDay, type Input, type Lead } from '../pipeline.ts'
 
 export type DashboardActivity = {
   state:'running'|'complete'|'failed', started:string, updated:string,
@@ -23,6 +24,7 @@ export type Queue = {
   counts:Record<string,number>, rows:Lead[], data:Input, changedKeys?:string[], warnings?:string[],
   activity?:DashboardActivity
   preparations?:Preparation[]
+  attempts?:ReadonlyMap<string,'reserved'|'accepted'>
 }
 
 export function dashboardActivity(activity?:DashboardActivity) {
@@ -52,13 +54,16 @@ export function dashboardData(batch:Queue, outdated:boolean, attempted?:(row:Lea
     rows:entries.map(({row,orgKey,nip,ambiguous,contacts,client})=>{
       const {key,lane,org,signal,call,matchedTopics,action,status,reasons}=row
       const prepared=generated.get(key)
+      const mail=includePreviews&&!ambiguous?prepared?.draft??previewMail(row)??undefined:undefined
+      const draft=mail??row.draft
       const scoringInput=inputs.get(key)!
       return {key,revision:row.revision,scenario:scenarioOf(row),lane,org,orgKey,nip,ambiguous,signal,call,matchedTopics,action,status,reasons,
         scoringInput,score:scoreFromInputs(scoringInput,defaultIcp),
         preparation:briefPreparation(prepared),
-        mail:includePreviews&&!ambiguous?prepared?.draft??previewMail(row)??undefined:undefined,
+        mail,draftVersion:draft?digest([draft.subject,draft.text]):null,
         clientId:client && handles.get(client.id), changed:changed.has(key),
-        attempted:attempted?.(row)??false, contacts:rankContacts(contacts)}
+        attempted:batch.attempts?.has(key)??attempted?.(row)??false,
+        delivery:batch.attempts?.get(key),contacts:rankContacts(contacts)}
     })
   }
 }
@@ -76,6 +81,6 @@ export async function hostedDashboard(view:View,root?:string){
 
 export function renderDashboard(data:View, hosted=false) {
   // A scraped title may contain a script closing tag or a replacement string.
-  const json=JSON.stringify({...data,hosted}).replaceAll('<','\\u003c')
+  const json=JSON.stringify({...data,hosted,blockers:blockerSummary(data.rows)}).replaceAll('<','\\u003c')
   return template.replace('__WATERFLOW_DATA__',()=>json)
 }

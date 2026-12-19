@@ -221,7 +221,8 @@ export const leadJS=String.raw`
       const review=reviews.get(row.key)
       if(review&&review.revision===row.revision&&review.decision!=='pending')
         events.push({at:review.updatedAt,name:review.decision==='accepted'?'Akceptacja sygnału':'Odrzucenie sygnału',detail:(s||c).title})
-      if(row.attempted)events.push({at:'',name:'Próba kontaktu',detail:'Sprawdź wynik w rejestrze wysyłek.'})
+      if(row.attempted)events.push({at:'',name:'Próba kontaktu',detail:row.delivery==='accepted'?
+        'Dostawca przyjął wiadomość. Doręczenie niepotwierdzone.':'Sprawdź wynik w rejestrze wysyłek przed ponownym kontaktem.'})
     }
     for(const e of events.sort((a,b)=>b.at.localeCompare(a.at))){
       tbody.append(part('tr','',part('td','',e.name),part('td','',day(e.at)||'Brak daty'),
@@ -334,7 +335,7 @@ export const leadJS=String.raw`
       checks.append(check('Sprawdź liczbę równolegle prowadzonych grantów (próg ICP · '+(data.icp?.minGrants??3)+') i złożoność konsorcjum.',false))
       checks.append(check('Kto zbiera dokumenty i z jakich narzędzi korzysta?',false))
     }
-    const conditions=row.reasons.map(key=>reasons[key]||'Sprawdź warunki kontaktu.')
+    const conditions=holdActions(row)
     if(data.stale)conditions.push('Dane z poprzedniego skanu.')
     if(row.attempted)conditions.push('Odnotowano próbę kontaktu.')
     if(conditions.length)checks.append(part('div','wf-sub',part('h4','','Warunki kontaktu'),...conditions.map(c=>part('p','',c))))

@@ -82,11 +82,37 @@ test('partial and interrupted scans keep the last complete queue but invalidate 
   assert.equal(existsSync(join(dir,'delivery')),false)
 })
 
+test('CLI hands off a reviewed live revision once, then shows the accepted receipt on restart',t=>{
+  const {run,dir}=workspace(t)
+  run(['scan'])
+  const [entry]=run(['list'])
+  const {key,revision}=run(['show',entry.key])
+  const transport='data:text/javascript,'+encodeURIComponent(`
+    globalThis.fetch=async (url,options)=>{
+      const {to}=JSON.parse(options.body)
+      if(url!=='https://api.resend.com/emails'||to.length!==1||to[0]!=='test@example.org')
+        throw Error('Unexpected request')
+      return Response.json({id:'simulated'})
+    }`)
+  const send=()=>spawnSync(process.execPath,['--import',transport,'src/cli.ts','send',key,'--approve',revision],{
+    encoding:'utf8',timeout:15000,env:{WATERFLOW_DIR:dir,RESEND_API_KEY:'fake',RESEND_FROM:'sender@example.org'}
+  })
+  const first=send()
+  assert.equal(first.status,0,first.stderr)
+  assert.equal(JSON.parse(first.stdout).accepted,'simulated')
+  assert.equal(run(['show',key]).delivery,'accepted')
+  assert.match(send().stderr,/Already attempted/)
+})
+
 test('offline imports and demo replays cannot authorize sending',t=>{
   const {run,dir}=workspace(t)
   const batch=run(['import'])
   const [row]=JSON.parse(readFileSync(batch.snapshot,'utf8')).rows
   assert.equal(run(['demo']).mode,'demo')
+  const summary=run(['blockers','--demo'])
+  assert.equal(summary.held,4)
+  assert.equal(summary.groups.find((g:{id:string})=>g.id==='contact').count,4)
+  assert.equal(run(['blockers']).review,1)
   assert.equal(run(['list'])[0].key,row.key)
   assert.match(run(['send',row.key,'--approve',row.revision],true),/complete live scan/)
   assert.equal(existsSync(join(dir,'delivery')),false)

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { readActivity } from '../activity.ts'
+import { blockerSummary } from '../blockers.ts'
 import { organizationProfile, organizationRows } from '../dashboard/organizations.ts'
 import { readReviews, type Review } from '../dashboard/reviews.ts'
 import type { DashboardActivity, Queue } from '../dashboard/render.ts'
@@ -61,6 +62,7 @@ export async function pipelineStatus(demo:boolean){
     organizations:new Set(entries.map(e=>e.orgKey)).size,leads:entries.length,
     changedLeads:demo?entries.length:batch.changedKeys?.length??0,
     review:entries.filter(e=>e.row.status==='review').length,
+    blockers:blockerSummary(entries.map(e=>e.row)),attemptedLeads:batch.attempts?.size??0,
     lanes:Object.fromEntries([...Map.groupBy(entries,e=>e.row.lane)].map(([lane,rows])=>[lane,rows.length]))}
 }
 
@@ -70,7 +72,7 @@ export async function getOrganization(demo:boolean,{query,page}:{query:string,pa
   const profile=organizationProfile(organizationRows(batch.rows,batch.data.clients),query,page)
   const decisions=await decisionsFor(batch)
   return {...info(batch),...profile,reviewsAvailable:!!decisions,
-    records:profile.records?.map(record=>({...record,decision:decisions?.get(record.key)}))}
+    records:profile.records?.map(record=>({...record,decision:decisions?.get(record.key),delivery:batch.attempts?.get(record.key)}))}
 }
 
 const normalize=(value:string)=>value.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replaceAll('ł','l')

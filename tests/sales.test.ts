@@ -19,7 +19,7 @@ function request(url:string,body:unknown,source=origin){
 }
 const post=(root:string,body:unknown,source=origin)=>salesEndpoint(request(url,body,source),root)
 async function review(root:string,decision='accepted',identity={key,revision}){
-  const req=request(origin+'/dashboard/reviews',{...identity,decision})
+  const req=request(origin+'/dashboard/reviews',{...identity,decision,actor:'Ada',reason:'Sales fixture'})
   assert.equal((await reviewEndpoint(req,root)).status,200)
 }
 async function history(root:string){

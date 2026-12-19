@@ -1,0 +1,328 @@
+2026-12-19T16:00:51.699Z · Node v26.8.1
+
+. · npm run typecheck · exit 0 · 293 ms
+> typecheck
+> tsc --noEmit
+
+. · npm run test · exit 0 · 5760 ms
+> test
+> node --test tests/*.test.ts
+
+✔ held signals count once per group and reason, with overlap between groups (0.7235ms)
+✔ an opt-out only prescribes exclusion, even if the record is incomplete (0.089625ms)
+✔ empty scans keep all counters, unrecognized holds have a safe fallback (0.122875ms)
+✔ discovers rotating national and regional workbooks without following unrelated downloads (3.108542ms)
+✔ deduplicates national competition tabs and keeps separate rounds, citation and audience (280.841167ms)
+✔ refuses uncertain dates, expired calls, loans, noncompetitive calls and unknown layouts (37.023583ms)
+✔ regional calls retain their province and distinguish university audiences from companies (17.590792ms)
+✔ Erasmus+ only accepts the named national agency round and preserves Brussels time (0.399916ms)
+✔ live snapshots remember client and call matches across gaps and changed source rows (2963.014875ms)
+✔ partial and interrupted scans keep the last complete queue but invalidate its approval (902.529583ms)
+✔ CLI hands off a reviewed live revision once, then shows the accepted receipt on restart (964.476875ms)
+✔ offline imports and demo replays cannot authorize sending (714.936875ms)
+✔ real queries use public organization only, match person locally and separate bios, descriptions and YouTube channels (51.713166ms)
+✔ no private query, arbitrary enclosure or channel on a mismatched domain (8.735208ms)
+✔ source failures leave partial results, restrict size and do not expose diagnostics (9.087ms)
+✔ Civitas matches Erasmus only and the pilot cannot send even with complete contact fields (5.131958ms)
+✔ dashboard keeps evidence inert and excludes contact, consent, client IDs and drafts (11.531459ms)
+✔ dashboard publishes only the visible fields of each scan stage (0.104959ms)
+✔ Erasmus keeps zero awards on reserve separate from explicit rejections (1.198209ms)
+✔ FERS does not turn a withdrawal into a rejection or selection into a signed contract (0.236792ms)
+✔ SMART reassembles project numbers, company names and titles across page breaks (0.739792ms)
+✔ complete PDF permits extra decisions, shifted margins, numbered lists and new dash typography (5.392958ms)
+✔ SMART requires both numbered sections even if the overall count looks right (0.916084ms)
+✔ FERS validates withdrawals while counting only explicit decisions (1.883833ms)
+✔ NCBR discovery only uses an unambiguous combined or final list on the official origin (6.835542ms)
+✔ Erasmus citations follow a relocated PDF for the same publication date (0.332ms)
+✔ register picks the newest official release, including a newer workbook than the index (0.354166ms)
+✔ register accepts official links and selects by release date and numeric revision (0.365333ms)
+✔ signed register deduplicates location rows and requires the signing date (208.563ms)
+✔ CLI and schedule race for one workspace reservation and read the same provider result (20.408208ms)
+✔ scheduled timeout blocks CLI across directories and revisions (3.529ms)
+✔ cloud CLI refuses opt-outs, invalid configuration and database failures without falling back (0.878625ms)
+✔ local agent sees CLI receipts, including incomplete writes, and simulator ignores cloud configuration (1.119833ms)
+✔ CLI reports reservations after restart and never exposes a provider ID in the history field (1051.617167ms)
+✔ failed acceptance write keeps the CLI reservation and blocks a later schedule (2.840667ms)
+✔ live public agreement → simulator-only profile → revision approval → one provider receipt (39.946875ms)
+✔ simulator refuses offline, stale, partial, substituted or superseded evidence (3.097459ms)
+✔ both known work channels must appear in the named entry (4.318041ms)
+✔ never borrow a number from the next employee or return new values (0.825666ms)
+✔ company details must belong to the office block (1.522958ms)
+✔ reject unregistered URLs before networking and treat retrieval failures as unavailable (0.234042ms)
+✔ the stale Civitas listing retains no address or phone (2.271167ms)
+✔ reminders survive new revisions and can be rescheduled or cleared after opt-out (25.442917ms)
+✔ reminder edits enforce origin, date, size and signal identity (1.522334ms)
+✔ only an existing orphan reminder can be completed without a revision (9.352875ms)
+✔ each report root has one private ICP independent of the scan, reset restores defaults (42.623917ms)
+✔ cross-origin updates, oversized payloads and invalid ICP fields leave existing settings intact (1.963208ms)
+✔ invalid saved ICP is reported as unavailable instead of silently switching to defaults (2.732542ms)
+✔ Zynt intake preserves attributed evidence, demotes vague claims and never imports decisions (36.654ms)
+✔ rejects invalid source details and ambiguous mappings (1.894666ms)
+✔ Loopster CSV maps to valid WATERFLOW_INPUT and preserves no customer permissions (300.33775ms)
+✔ contact imports accept only verified named candidates and strip untrusted consent fields (1.888958ms)
+✔ verified organization domain gives internal, dated evidence and a topic-specific reply, never automatic consent (29.133959ms)
+✔ anonymous domains, lookalikes, body claims and unverified BetterContact candidates cannot establish identity (1.98525ms)
+✔ shared domains and suppressed aliases return no contact, signal or organization (1.022833ms)
+✔ profile-only matching needs a verified role with matching website and reveals no private profile (0.4535ms)
+✔ opt-outs, empty messages, auto replies, bounces and stale data stay on hold (1.012084ms)
+✔ manual analysis ignores quoted history and never reflects untrusted subject or body in a draft (0.565708ms)
+✔ signed raw bytes permit exactly one bounded read and submit a minimal plaintext message (26.314917ms)
+✔ signature validation fails closed on tampering, unsigned or stale requests and missing configuration (1.596792ms)
+✔ only allowlisted recipients and valid received message IDs can trigger a read (4.721208ms)
+✔ automated mail, mismatching reply addresses and unsafe headers never enter research (2.090333ms)
+✔ HTML-only mail is reduced locally, no assets or attachments fetched, oversized and empty messages skipped (136.599208ms)
+✔ mismatched API metadata, provider outages and failed durable storage ask for retry without disclosure (2.435083ms)
+✔ synthetic inquiries are persisted once without sender or body and rechecked before a preview (40.689083ms)
+✔ partner search records a plan and its own cut-off, never a submission (11.560292ms)
+✔ results, other organizations and generic partnership notices do not imply intent (0.543791ms)
+✔ timestamped Polish excerpts distinguish plans from questions and adviser commentary (5.212209ms)
+✔ a job can add context only, with no recruiter address (0.679833ms)
+✔ live adapter interfaces use official indexes and ignore off-site listing links (40.815584ms)
+✔ four employer boards yield separate contextual quotes, not purchase intent (52.37ms)
+✔ layout changes and oversized responses fail independently with bounded requests (46.334625ms)
+✔ match active institutions by exact NIP or normalized name without exposing a manager or inventing roles (8.266916ms)
+✔ incomplete pagination, ambiguous identity and bad work channels fail closed (1.581375ms)
+✔ Civitas office staff come only from the same current entry and never change send eligibility (41.472708ms)
+✔ an unavailable curated page cannot suppress successful matches or populate cached details (0.561458ms)
+✔ curated work details must still match a single current staff entry with the listed role (307.587917ms)
+✔ a temporary university outage can recover on one bounded retry (356.063125ms)
+✔ access restrictions, invalid certificates and missing entries fail once with safe diagnostics (2.111ms)
+✔ Loopster skips missing credentials and defaults to the free grant job count (99.402125ms)
+✔ one bounded page, incremental day ceiling, metering and qualified monitor-only context (20.737625ms)
+✔ skip duplicates within pages and across scans, count all returned rows against cap (3.846333ms)
+✔ ignore malformed, stale, unrelated, private and unsafe rows without trusting vendor summaries (1.302375ms)
+✔ invalid caps and dates fail before a request, provider failures never leak secrets or retry (2.665209ms)
+✔ Luna receives only categories and controls the choice of offer and CTA, never the delivery draft (25.997083ms)
+✔ Polish SDR previews distinguish outcomes, partner deadlines and media context (5.367792ms)
+✔ only allowlisted public grant links can enter a preview, with no arbitrary references (1.947042ms)
+✔ suppressed, pilot, expired, unknown and ambiguous inputs make no Gateway call (0.287333ms)
+✔ refusals, truncation, injected text, wrong scenarios and transport errors fail closed (1.015958ms)
+✔ previews retain the exact approved-path copy for signed awards, plans, opportunities and retries (14.799458ms)
+✔ selection, unmatched applications and context signals have internal wording without creating a sendable draft (0.687791ms)
+✔ suppression, conflicts, archival decisions and unclassified signals do not get previews (0.107292ms)
+✔ stdio handshake, scoped read-only tools, organization drilldown and input limits (583.763541ms)
+✔ company research and user-provided inquiries keep senders and message text private (583.37225ms)
+✔ draft preview is opt-in and bound to the latest revision (341.541625ms)
+✔ live local reads reflect snapshot changes, filter by source and mask private records and diagnostics (307.811292ms)
+✔ dashboard decisions apply to the current signal revision and a missing store never implies pending (256.160125ms)
+✔ no implicit workspace or unsafe mode (638.138333ms)
+✔ agent news lookup distinguishes unsupported sites and failed feeds without repeating media searches (69.372584ms)
+✔ research requires an exact public organization and rejects domain conflicts before any network request (44.189416ms)
+✔ outside the news list, podcast search requires a matching public RAD-on institution (7.814584ms)
+✔ official news excludes off-site links, stale or invalid dates, contact details and duplicate URLs (32.869667ms)
+✔ automatic research is bounded, searches fixed public names and drops weak mentions and raw excerpts (3.326417ms)
+✔ RSS news uses Warsaw dates, upgrades PW links, ranks grants first and caps evidence (5.918417ms)
+✔ partial failures stay local and malformed pages cannot generate fabricated news (7.20075ms)
+✔ caller cancellation reaches news and both media providers (0.674958ms)
+✔ the dashboard and agent share NIP groups, unambiguous aliases, and a safe evidence projection (8.331583ms)
+✔ homonyms with different NIPs keep contacts separate and hold name-only evidence (3.611917ms)
+✔ records, deduplicated contacts and search choices support independent pages (18.512584ms)
+✔ an opt-out applies across aliases even when only a directory entry identified the second company name (7.31875ms)
+✔ Resend receives only the explicitly reviewed plaintext email once (10.653042ms)
+✔ Resend refuses incomplete config and reserves an unconfirmed attempt without leaking the response (2.560834ms)
+✔ verified roles, documented consent, purpose and applicant type are independently required (1.365792ms)
+✔ an opt-out on a different profile for the same address suppresses all contact (0.426958ms)
+✔ only the approved revision can be delivered, once per client and call even after an extension (1.160125ms)
+✔ changing draft text or recipient in place invalidates the approval (4.486958ms)
+✔ an ambiguous SMTP timeout reserves the delivery until manual reconciliation (20.129083ms)
+✔ BetterContact requests work email only, without modifying the client or consent (1.741875ms)
+✔ collect reports missing feeds and keeps intact rows from the same adapters (681.602916ms)
+✔ reports individual unavailable workbooks even after the Erasmus+ round ends (2.415709ms)
+✔ all intent feed failures are named, direct callers still receive a rejection (0.715375ms)
+✔ restart verifies isolated records and the default probe waits a full 24 hours (1188.088209ms)
+✔ missing or altered records fail even while the 24-hour check is pending (661.776166ms)
+✔ an altered timestamp cannot turn pending evidence into a pass (537.64225ms)
+✔ only named project staff qualify, with organization opt-outs and existing email respected (6.885958ms)
+✔ receipts survive queued HTTP 200, repeat scans, and do not replace a profile or public email (17.292333ms)
+✔ unknown outcome consumes one reservation and never repeats a paid lookup (0.764125ms)
+✔ Loopster caches normalized jobs, limits retrieval and skips duplicate days and expired posts (20.317208ms)
+✔ only the newest scan owns activity even when the previous scan fails late (11.506709ms)
+✔ replay connects each of the four cases to evidence and a Polish draft without enabling delivery (22.111167ms)
+✔ a topic-specific reapplication wins over an earlier generic call and a duplicate client alert (5.914333ms)
+✔ a revised decision replaces the rejection in either order, while a second application survives (1.902083ms)
+✔ a matching signature supersedes selection, stale awards and contextual evidence stay on hold (0.168708ms)
+✔ alerts require a topic, matching region and applicant, open window and an interested client (0.368625ms)
+✔ Warsaw date governs both winter and summer deadline cutoffs (6.396458ms)
+✔ MP3 boundaries skip ID3 tags and malformed frames stop processing (5.461542ms)
+✔ paid transcription needs live schedule, positive budget and a successful reservation (33.693417ms)
+✔ chunking resumes at a frame, preserves notes and only caches one unattributed excerpt (39.870917ms)
+✔ local VTT seeding checks recording identity and never stores the full captions (32.811292ms)
+✔ interrupted gateway calls are not retried and a held chunk does not block a different episode (17.015834ms)
+✔ podcast transcript requires guest, biography and grant statement by that guest (49.088834ms)
+✔ links and PCSS media are restricted to official hosts and deduplicated (2.680625ms)
+✔ local archives cache recordings and transcripts, limit downloads and retain signals on failure (26.545709ms)
+✔ prioritizes accepted leads and verified sources, respects rejections and the daily budget (20.373208ms)
+✔ never searches blocked, pilot or expired leads and invalidates related evidence changes (0.681459ms)
+✔ research and inference outages leave deterministic previews and the delivery draft intact (0.57025ms)
+✔ snapshot to MCP and dashboard keeps drafts reviewer-only and rechecks opt-outs and revisions (32.302541ms)
+✔ a project office publishes only its own adjacent staff records and matching work channels (52.58075ms)
+✔ Warsaw office directors are scoped to the role, table row and official email domain (3.805375ms)
+✔ an adviser has a public role, never assigned the company inbox or sent to BetterContact (1.703458ms)
+✔ rank decision roles before project specialists and generic inboxes without mutating input (0.473541ms)
+✔ office lookup checks NIP, returns named staff before the registry and keeps opt-outs blocked (26.30025ms)
+✔ provider checks use isolated credentials and disclose only status and credits (12.637ms)
+✔ Resend distinguishes restricted keys, bad credentials and missing sender without sending (6.984333ms)
+✔ Resend simulator is fixed to a synthetic email and never accepts a real lead address (6.52325ms)
+✔ live delivery refuses the Resend simulator sender (0.28525ms)
+✔ review storage is scoped, private, reversible and bound to the displayed revision (46.904708ms)
+✔ cross-origin, invalid or oversized reviews are rejected before accessing a snapshot (2.8935ms)
+✔ corrupt local decisions do not silently reset (1.581583ms)
+✔ legacy migration is one-time, append-only and fails closed on a torn write (11.600166ms)
+✔ draft fingerprints come from the snapshot and changed drafts or opt-outs cannot be approved (9.991458ms)
+✔ sales events preserve the original score and scenario across scans, new signals and review changes (59.388542ms)
+✔ sales updates require a matching approval and unambiguous active identity (7.854083ms)
+✔ sales stage, loss reason and server-owned attribution are validated before storage (3.289917ms)
+✔ automatic delivery fails closed without an exact dated operator approval and a clean completed scan (11.886125ms)
+✔ concurrent scheduled invocations share one reservation, provider failure cannot retry (3.8875ms)
+✔ one synthetic test, no client, cc, bcc, or reply route supplied by configuration (46.049458ms)
+✔ score explains all points without exposing the private contact or changing outreach permission (35.173542ms)
+✔ priorities distinguish selection, signing, recency and upcoming deadlines (0.460667ms)
+✔ a candidate address and a call targeting SMEs do not establish contact or company size (4.838834ms)
+✔ monitoring, pilot, conflicting, undated and suppressed entries have no priority (6.837833ms)
+✔ ICP validation requires known unique segments, a usable description, bounded threshold and exactly 100 points (1.311208ms)
+✔ custom ICP targets only selected segments and scales the threshold independently (1.273875ms)
+✔ safe inputs survive a report round trip and recompute the same weighted score as the original data (0.217625ms)
+✔ concentrating all weight on event preserves exclusions and rescales partial strength (0.143ms)
+✔ SDR handoff links one lead to evidence and keeps the four paths distinct (12.830459ms)
+✔ organization context includes related signals and labels provider candidates separately from public channels (0.498709ms)
+✔ stale, expired, disputed, pilot and archived evidence cannot produce a pitch (0.375875ms)
+✔ reserve, selected and rejection without a call do not overstate the outcome (0.1905ms)
+✔ opt-outs and ambiguous organizations hide contacts, private fields stay private even on review (0.677417ms)
+✔ each active key keeps its latest change across repeated and older-format scans (0.596666ms)
+✔ briefs support multi-day catch-up, paging, refresh of permissions and stale snapshots (46.650666ms)
+✔ demo replays all four paths in isolation and discloses a preview only for a matching revision (35.657709ms)
+✔ service pages results, keeps client records private and rechecks opt-outs on draft (14.564666ms)
+✔ untrusted arguments and malformed configuration cannot inject profiles or disclose credentials (1.612875ms)
+✔ agent and hosted dashboard see a CLI delivery without exposing the provider receipt (6.363917ms)
+✔ stale evidence blocks a preview even with the current revision (6.328792ms)
+✔ unavailable sources report partial failure and preserve the last successful snapshot (308.731292ms)
+✔ only automatic records count, even if an import repeats a valid source URL (27.462416ms)
+✔ old, empty, missing and failed sources are distinct, with links restricted to official URLs (1.30025ms)
+✔ CLI reports the newest partial scan and flags a later interrupted run (275.123084ms)
+✔ explicit local mode handles large batches atomically and scopes reads to a workspace (38.496208ms)
+✔ incomplete config, bad workspace, invalid timestamp and local writes on Vercel fail closed (0.897875ms)
+✔ the cloud pointer publishes after successful private upload and checks the downloaded bytes (22.960125ms)
+✔ speech queue skips published transcripts and unrecognized records and converts one file per run (13.73325ms)
+✔ failed or empty subtitles never become the cached result (3.012584ms)
+✔ dashboard exposes provider configuration flags, never credentials, recipients or approval contents (0.694583ms)
+✔ source breakdown separates manual and vendor imports from the same public host and distinguishes zero from absent (0.210167ms)
+✔ read-only Zynt scans use minimal fields, deduplicate shifted pages and preserve the Warsaw receipt date (39.212834ms)
+✔ Polish grant context requires an unambiguous organization and usable public source (4.726416ms)
+✔ Zynt stops pagination at three pages and never logs API response bodies or credentials (2.83775ms)
+✔ Zynt timelines bind all five domains to a verified organization and exclude loose mentions (10.73975ms)
+✔ timeline lookup stops on mismatched domains and unverified names, counts errors per institution (0.522917ms)
+ℹ tests 203
+ℹ suites 0
+ℹ pass 203
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5650.711792
+
+. · npm run e2e:playwright · exit 0 · 6944 ms
+> e2e:playwright
+> playwright test --config tests tests/*.spec.cjs --reporter=list
+
+
+Running 31 tests using 5 workers
+
+(node:33407) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:33409) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:33408) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:33406) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:33410) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+  ✓   1 tests/gtm-flow.spec.cjs:15:1 › select a grant decision, inspect sources and return by keyboard (400ms)
+  ✓   6 tests/gtm-flow.spec.cjs:36:1 › trace an unsuccessful application to a new call and inspect the draft (185ms)
+  ✓   3 tests/luna-mail.spec.cjs:4:1 › draft filters separate Luna from templates and keep research out of copied email (652ms)
+  ✓   5 tests/blockers.spec.cjs:4:1 › scan blockers and brief show the same steps and respect exclusions on mobile (699ms)
+  ✓   7 tests/gtm-flow.spec.cjs:47:1 › the stack replaces the diagram labels and overview restores them (192ms)
+
+  ✓   8 tests/pipeline-map.spec.cjs:12:1 › all four grant paths have evidence, a hold condition and a Polish email (216ms)
+  ✓   9 tests/gtm-flow.spec.cjs:61:3 › mobile › tap the hiring example and inspect its source without horizontal scrolling (135ms)
+  ✓  10 tests/pipeline-map.spec.cjs:36:1 › keyboard and direct links work without a network connection (76ms)
+  ✓  12 tests/pipeline-map.spec.cjs:48:1 › the mobile overview and each example fit a narrow screen (152ms)
+  ✓   4 tests/dashboard.spec.cjs:24:1 › filter by pilot, source, lane and search, then recover from no hits (238ms)
+  ✓  13 tests/pipeline-map.spec.cjs:58:1 › the run guide separates the demo, live lane filters and isolated combined import (114ms)
+  ✓  11 tests/gtm-flow.spec.cjs:73:1 › workflow view omits source names and technologies, including in the detail panel (450ms)
+  ✓  15 tests/gtm-flow.spec.cjs:86:1 › inspect the agent runtime, Gateway policy and test layer without leaving the tech view (145ms)
+  ✓  14 tests/dashboard.spec.cjs:46:1 › mobile review and undo persist offline and keep the original evidence (373ms)
+  ✓  17 tests/dashboard.spec.cjs:130:1 › active scan progress updates automatically without opening sources (183ms)
+  ✓  16 tests/gtm-flow.spec.cjs:98:1 › each lead links a named source to one offer, evidence and a Polish draft (253ms)
+  ✓  19 tests/gtm-flow.spec.cjs:117:1 › the first view separates contact verification from sending permission (83ms)
+  ✓  18 tests/dashboard.spec.cjs:139:1 › live and saved scan are distinct, including while updating a filtered lead (358ms)
+  ✓  20 tests/dashboard.spec.cjs:179:1 › mobile shows failed scan, preserves last status offline and closes with Escape (400ms)
+  ✓  21 tests/dashboard.spec.cjs:197:1 › Zynt activities show the detection date and stay in monitoring (264ms)
+  ✓  22 tests/dashboard.spec.cjs:216:1 › server review applies to one revision and a conflict never removes the new signal (506ms)
+  ✓  23 tests/dashboard.spec.cjs:244:1 › all provider cards stay visible without metrics and warn about unavailable integrations (268ms)
+  ✓  24 tests/dashboard.spec.cjs:259:1 › graph opens addressable pages and back restores the filtered queue (332ms)
+  ✓  25 tests/dashboard.spec.cjs:283:1 › draft page is read-only and updates selected message by polling (263ms)
+  ✓  26 tests/dashboard.spec.cjs:306:1 › score ranks the queue and accepted briefs, with reasons and the existing contact hold (257ms)
+  ✓  27 tests/dashboard.spec.cjs:331:1 › follow-ups use Warsaw dates, escape notes and support rescheduling and completion without email (406ms)
+  ✓   2 tests/icp-analytics.spec.cjs:6:1 › saved ICP recalculates the queue, while the first sales attribution survives a reset (5.0s)
+  ✓  28 tests/dashboard.spec.cjs:371:1 › the graph keeps scan diagnostics inside the scan menu (295ms)
+  ✓  29 tests/dashboard.spec.cjs:391:1 › sales stages persist and a lost opportunity can be reopened without duplicate leads (596ms)
+  ✓  30 tests/dashboard.spec.cjs:437:1 › analytics groups by organization, preserves historical attribution and handles narrow screens (225ms)
+  ✓  31 tests/dashboard.spec.cjs:461:1 › a failed sales read never masquerades as zero conversions (170ms)
+
+  31 passed (6.7s)
+
+. · npm run e2e:waterflow · exit 0 · 5386 ms
+> e2e:waterflow
+> e2e run
+
+
+ RUN  e2e v0.26.1 .
+      run 01a28f09-0dbb-7a7f-91a1-c99224e0ada2 · targets: desktop, phone
+
+ ✓ target "desktop" command at http://127.0.0.1:59820/ ready 192ms
+ ✓ target "phone" command at http://127.0.0.1:59821/ ready 185ms
+   ✓ |desktop| tests/waterflow.e2e.ts > Waterflow SDR > the graph opens only the filtered queue, then a linked brief and a read-only email 788ms
+   ✓ |desktop| tests/waterflow.e2e.ts > Waterflow SDR > the podcast filter opens a research signal with a contact hold 210ms
+   ✓ |desktop| tests/waterflow.e2e.ts > Waterflow SDR > qualification persists across page loads and undo restores the signal 618ms
+   ✓ |desktop| tests/waterflow.e2e.ts > Waterflow SDR > provider inventory remains visible when a demo has no usage metrics 122ms
+   ✓ |desktop| tests/waterflow.e2e.ts > Waterflow SDR > a dated internal reminder opens in the agenda and can be completed 391ms
+ ✓ |desktop| tests/waterflow.e2e.ts (5 tests) 2.13s
+   ✓ |phone| tests/waterflow.e2e.ts > Waterflow SDR > the graph opens only the filtered queue, then a linked brief and a read-only email 461ms
+   ✓ |phone| tests/waterflow.e2e.ts > Waterflow SDR > the podcast filter opens a research signal with a contact hold 207ms
+   ✓ |phone| tests/waterflow.e2e.ts > Waterflow SDR > qualification persists across page loads and undo restores the signal 632ms
+   ✓ |phone| tests/waterflow.e2e.ts > Waterflow SDR > provider inventory remains visible when a demo has no usage metrics 121ms
+   ✓ |phone| tests/waterflow.e2e.ts > Waterflow SDR > a dated internal reminder opens in the agenda and can be completed 374ms
+ ✓ |phone| tests/waterflow.e2e.ts (5 tests) 1.79s
+
+ Test Files  2 passed (2)
+      Tests  10 passed (10)
+   Start at  17:01:05
+   Duration  4.64s (startup 377ms)
+
+agent · npm run typecheck · exit 0 · 258 ms
+> waterflow-agent@0.0.0 typecheck
+> tsc
+
+agent · npm run build · exit 0 · 2145 ms
+
+agent · npm run test · exit 0 · 1418 ms
+> waterflow-agent@0.0.0 test
+> node --test test/*.test.ts
+
+✔ analysts can inspect, while reviewers can also preview (32.335875ms)
+✔ JWT must have valid role, expiration, workspace, issuer, audience and subject (3.044333ms)
+✔ fixture tools expose four paths and gate a specific draft revision (219.191375ms)
+✔ built HTTP channel authenticates session routes and isolates reviewers without a model turn (938.476458ms)
+✔ inquiry and media tools require the current workspace and guard draft previews (20.875208ms)
+✔ organization profiles require team access and read the demo without network calls (88.754208ms)
+✔ team analysts can inspect the SDR queue and a single brief with no calls to providers (59.663792ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1304.024959

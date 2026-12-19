@@ -35,6 +35,9 @@ test.describe('Waterflow SDR',()=>{
     const route='/dashboard/sygnaly?filtr=pm'
     await app.open(route)
     await screen.getByRole('button','Akceptuj').tap()
+    await screen.getByPlaceholder('Imię lub identyfikator').fill('Ada')
+    await screen.getByPlaceholder('Co przesądziło o decyzji?').fill('Potwierdzono ofertę')
+    await screen.getByRole('button','Zapisz decyzję').tap()
     await expect(screen.getByRole('button','Cofnij akceptację')).toBeVisible()
     await app.open('/dashboard/leady')
     await expect(screen.getByRole('heading','Firma Próbna')).toBeVisible()
@@ -42,6 +45,11 @@ test.describe('Waterflow SDR',()=>{
     await expect(screen.getByText('Akceptacja sygnału')).toBeVisible()
     await screen.getByRole('link','Wróć do briefu').tap()
     await screen.getByRole('button','Cofnij akceptację').tap()
+    await screen.getByText('Historia decyzji').tap()
+    await expect(screen.getByText('Ada · Potwierdzono ofertę')).toBeVisible()
+    await screen.getByPlaceholder('Imię lub identyfikator').fill('Ada')
+    await screen.getByPlaceholder('Co przesądziło o decyzji?').fill('Wymaga ponownego sprawdzenia')
+    await screen.getByRole('button','Zapisz decyzję').tap()
 
     await expect(screen.getByRole('button','Kierownik projektu grantowego')).toBeVisible()
   })

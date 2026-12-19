@@ -39,7 +39,10 @@ The first demo shows the CLI summary. The second runs the agent tools directly a
 npm run gtm -- scan
 npm run gtm -- list --changes intent
 npm run gtm -- list SWPS
+npm run gtm -- blockers
 ```
+
+Open **Blokady kontaktu** on the graph or run `npm run gtm -- blockers` for counts and steps to resolve each hold. Use `--demo` for the demo snapshot. A signal can appear in several groups. An opt-out always takes precedence. The same breakdown is available from `pipeline_status` in Eve and MCP.
 
 Run `npm run gtm -- list --changes` to see new or changed leads from the last successful scan. The first run establishes the baseline. Filter by organization or by `award`, `retry`, `intent`, `alert` or `monitor`.
 
@@ -47,11 +50,11 @@ Use `npm run gtm -- show KEY` with a returned key. Check the original evidence, 
 
 **[First live scan, 19 December 2026](docs/Waterflow-first-run.md)** covered 386 PDF decisions, 1,311 signed projects, 23 call candidates, two explicit plans and two job postings. All 1,684 queue entries stayed on hold. The client-alert demo used a fictional SME.
 
-- **Decisions and signatures.** The [decision reader](src/decisions.ts) covers three specific 2026 PDFs from NCBR FERS, NCBR SMART and Erasmus+ KA220-HED. It checks row counts. Add a parser and tests for each new layout. The [agreement register](https://funduszeeuropejskie.gov.pl/raporty-i-analizy-stan-wdrazania-funduszy-europejskich-w-polsce-w-latach-2021-2027-lista-umow-z-miejscami-realizacji/) supplies FENG.01.01 and FERS.01.05 signatures. Check the workbook date. The reader can fall back to the November 2026 edition.
+- **Decisions and signatures.** The [decision reader](src/decisions.ts) covers three specific 2026 PDFs from NCBR FERS, NCBR SMART and Erasmus+ KA220-HED. It discovers replacement attachments for these rounds, tolerates small layout shifts and extra records, and checks numbering, minimum coverage, IDs and explicit decisions. Ambiguous links or incomplete tables stop publication. New rounds still require configuration. The [agreement register](https://funduszeeuropejskie.gov.pl/raporty-i-analizy-stan-wdrazania-funduszy-europejskich-w-polsce-w-latach-2021-2027-lista-umow-z-miejscami-realizacji/) supplies FENG.01.01 and FERS.01.05 signatures. Check the workbook date. The reader can fall back to the November 2026 edition.
 - **Intent.** The [collector](src/intent.ts) checks two county sites and five careers pages. [Podcast collection](docs/podcasts.md) reads Radio Naukowe transcripts and PCSS episode descriptions. Local scans can also download recordings and generate timestamped Polish captions. Recruitment contacts stay out of outreach.
 - **Calls.** The [call reader](src/calls.ts) checks the [national and regional workbooks](https://funduszeeuropejskie.gov.pl/aktualne-nabory/) and one 2027 Erasmus+ form. Matches favor shared topics before the earliest deadline when finding a follow-on call. The matcher excludes the closing day in Warsaw to avoid sending after an unknown cutoff. Recheck the exact hour and rules before outreach.
 
-**Daily operation.** Run `npm run gtm -- watch` in a supervised process for an immediate scan and another 24 hours after each run. Stop with Ctrl+C. Alternatively configure the Eve schedule for weekdays at 08:00 Warsaw time. Choose one scheduler. Neither scan path sends email.
+**Daily operation.** Run `npm run gtm -- watch` in a supervised process for an immediate scan and another 24 hours after each run. Stop with Ctrl+C. Alternatively configure the Eve schedule for weekdays at 08:00 Warsaw time. Choose one scheduler. Delivery is disabled by default. A separate [scheduled delivery](docs/delivery-history.md) requires an exact dated operator approval.
 
 **Local files.** Use `WATERFLOW_DIR` to change the default private directory `.waterflow/`. Check warnings and the scan's `failed` list. A failed collector writes `partial.json` and leaves `current.json` unchanged. An interrupted or failed live scan blocks sends until another full scan succeeds. Verify the snapshot date and missing sources before relying on a result. Local files contain contact and evidence data. Keep them out of source control.
 
@@ -66,7 +69,7 @@ The [pilot decision](docs/wiki/agent-and-tools.md) covers 25 job records, 5 work
 Start with the ideal customer profile (ICP) above the [graph](https://waterflow-gtm.vercel.app/dashboard) or open the [five-step guide](https://waterflow-gtm.vercel.app/dashboard/instrukcja). Look for Polish grant advisers serving multiple clients and R&D SMEs managing three or more concurrent grants or one complex consortium. Verify how much work the team handles and who collects the documents.
 
 - **Prioritize.** Sort **Sygnały** or **Leady i brief** by highest score. Open the brief to see what contributed to the [0–100 score](src/dashboard/scoring.ts). Always check contact permission separately.
-- **Review.** [Szkice maili](https://waterflow-gtm.vercel.app/dashboard/szkice) shows read-only drafts and suggested wording. Accepting a signal records a decision. Copy the brief manually into your CRM.
+- **Review.** [Szkice maili](https://waterflow-gtm.vercel.app/dashboard/szkice) shows read-only drafts and suggested wording. Enter your name or identifier and reason for each decision. Expand **Historia decyzji** to see prior decisions and draft versions. The [review history](docs/review-audit.md) uses self-reported names and requires [migration 009](src/storage/009_review_audit.sql) in the cloud. Accepting a signal never sends mail.
 - **Follow up.** In the brief, choose **Zaplanuj follow-up**. Set a date and add an optional note of up to 240 characters. [Przypomnienia](https://waterflow-gtm.vercel.app/dashboard/przypomnienia) groups tasks by **Zaległe**, **Na dziś** and **Zaplanowane**. Edit a task there or mark it complete to remove it from the active list. No reminder triggers email. Notes stay out of exported HTML and copied briefs.
 
 - **Configure ICP.** On **Graf**, open **Edytuj ICP**. Write a description, choose target segments and the minimum number of signed agreements, then divide 100 points among event strength, fit, scale, timing and contact. **Zapisz i przelicz** reranks the saved scan without a new collection. The description guides the reader. Only structured criteria affect scores. To return to the original profile, choose **Przywróć domyślne** and save.
@@ -126,9 +129,17 @@ Import uses today's date. A live scan combines the configured input with the pub
 3. Record `permission` as `unknown`, `granted` or `opted-out`. For granted email permission, record the supporting `consentRef` and the exact authorized `purposes`, chosen from `award`, `retry`, `intent` and `alert`. Record opt-outs immediately. Run a fresh scan after any change.
 4. Only a reviewer with explicit authorization to send should use `npm run gtm -- send KEY --approve REVISION`. **This delivers a real email.** Review the recipient, source, eligibility and exact message from `show`. The CLI requires a same-day live scan, unchanged settings, matching revision and `review` status. Eve has no send tool. The CLI and Eve maintain separate snapshots. To deliver a message discussed in chat, run a live CLI scan with the same client data and review the CLI revision.
 
-Use `npm run resend -- status` for a read-only check. A sending-only key returns `restricted` on the domain listing. The dedicated simulator command `npm run resend -- test --confirm-test` sends one synthetic message to [Resend’s test address](https://resend.com/docs/dashboard/emails/send-test-emails). It never loads a lead. Both commands read `.waterflow/resend.env`. The approved send path also loads this file when no provider or delivery credentials are already set. Scheduled scans report the Resend setup and never post mail.
+Use `npm run resend -- status` for a read-only check. A sending-only key returns `restricted` on the domain listing. The dedicated simulator command `npm run resend -- test --confirm-test` sends one synthetic message to [Resend’s test address](https://resend.com/docs/dashboard/emails/send-test-emails). It never loads a lead. Both commands read `.waterflow/resend.env`. The approved send path also loads this file when no provider or delivery credentials are already set. The scheduled send path remains disabled unless an operator sets an exact dated approval.
+
+Configure [shared delivery history](docs/delivery-history.md) before combining CLI and scheduled sends. Both need the same workspace, database and stable client IDs. Reconcile any earlier local receipts before enabling a cloud schedule. The agent and dashboard show prior attempts when loading leads.
 
 Keep the delivery directory stable. A `reserved` receipt after a provider error requires checking the provider’s logs before any retry. An `accepted` receipt confirms provider handoff only. The Resend transport also sends the approved revision as an [idempotency key](https://resend.com/docs/dashboard/emails/idempotency-keys). Use a monitored address for replies.
+
+## Controlled delivery demo
+
+Run `npm run demo:delivery` to inspect the INTERMAG agreement from today's complete live scan, the initial holds, test profile qualification, exact draft and revision. The pinned evidence must match and still be within the 90-day window. The contact and permission exist only for the simulator. The original lead stays on hold.
+
+After reviewing the draft, `npm run demo:delivery -- --approve-test REVISION` submits it once to `delivered@resend.dev`. The command accepts no custom address, message or reply route. It uses Resend credentials and a separate local ledger in `.waterflow/delivery-demo/`. Run `npm run demo:delivery -- --receipt` to replay the saved approval and provider result without sending again. See the [recorded run](docs/test-results.md).
 
 ## Accounts and environment
 
@@ -146,6 +157,8 @@ Use [the environment checklist](.env.example) to configure only the needed varia
 | Alternative SMTP delivery | `WATERFLOW_MAIL_PROVIDER=smtp`, `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_PORT` (465 by default or 587). |
 
 ## Checks and references
+
+For a complete record, install dependencies in both packages and the browsers below, then run `npm run test:report`. Each run preserves seven logs and a JSON summary under `test-reports/<UTC timestamp>/`. CI uploads these reports for 30 days, including failed suites. See [test results](docs/test-results.md) and [the restart and 24-hour check](docs/persistence.md).
 
 ```sh
 npm run typecheck

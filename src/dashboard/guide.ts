@@ -18,7 +18,7 @@ export const guideHTML=String.raw`
       </li>
       <li>
         <h3>Zapisz decyzję i zaplanuj kolejny krok</h3>
-        <p>Sprawdź osobę odpowiedzialną za projekt i zgodę na kontakt. „Akceptuj sygnał” zapisuje lead bez wysyłki maila. Jeśli temat nie pasuje, wróć do tabeli i wybierz „Odrzuć”.</p>
+        <p>Rozwiń „Blokady kontaktu” na grafie, żeby sprawdzić, co wymaga uzupełnienia. Wybierz „Akceptuj sygnał” lub „Odrzuć”. Podaj swoje imię i powód decyzji. „Historia decyzji” pokazuje wcześniejsze oceny. Zapisanie decyzji nie wysyła maila.</p>
         <p id="guide-followup">W briefie kliknij „Zaplanuj follow-up”. Ustaw datę i wpisz do 240 znaków, np. „Sprawdzić nowy regulamin”. W <a data-page="przypomnienia" href="#przypomnienia">przypomnieniach</a> możesz zmienić termin lub oznaczyć zadanie jako wykonane.</p>
       </li>
       <li>

@@ -1,5 +1,7 @@
 import { parseEnv } from 'node:util'
 import { writeAtomic } from './atomic-file.ts'
+import { blockerSummary } from './blockers.ts'
+import { organizationRows } from './dashboard/organizations.ts'
 import { startActivity,readActivity } from './activity.ts'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, existsSync, rmSync } from 'node:fs'
@@ -7,7 +9,7 @@ import { join,resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { buildQueue, digest, inputSchema, warsawDay, type Lead, type Contact } from './pipeline.ts'
 import { collect, directory, loadInput } from './sources.ts'
-import { deliver, receipt, mailTransport } from './delivery.ts'
+import { attemptsByLead, deliverConfigured, deliveryHistory, deliveryKey, mailTransport } from './delivery.ts'
 import { findEmail } from './enrich.ts'
 import { writeDashboard } from './dashboard/index.ts'
 import type { Queue } from './dashboard/render.ts'
@@ -34,9 +36,13 @@ function totals(rows:Lead[],field:'status'|'lane'){
   for(const row of rows)counts[row[field]]=(counts[row[field]]??0)+1
   return counts
 }
-function refreshDashboard(batch:Batch,outdated=false){
+async function dashboard(batch:Batch,outdated:boolean){
+  const attempts=batch.mode==='demo'?new Map():await attemptsByLead(batch.rows,root)
+  return writeDashboard(root,{...batch,attempts},outdated)
+}
+async function refreshDashboard(batch:Batch,outdated=false){
   if(batch.mode==='demo'||!existsSync(join(root,'dashboard.html')))return
-  try{writeDashboard(root,batch,outdated)}
+  try{await dashboard(batch,outdated)}
   catch{console.error('Dashboard refresh failed. Run dashboard again to see the latest state.')}
 }
 function isLatest(scanId?:string){
@@ -94,8 +100,8 @@ async function runScan(mode:Batch['mode'],activity?:ReturnType<typeof startActiv
   writeAtomic(dest,JSON.stringify(batch,null,2))
   if(scanId&&!failed.length)rmSync(partial,{force:true})
   await activity?.finish(!failed.length,rows.length)
-  if(!failed.length)refreshDashboard(batch)
-  else if(existsSync(file))refreshDashboard({...current(),failed},true)
+  if(!failed.length)await refreshDashboard(batch)
+  else if(existsSync(file))await refreshDashboard({...current(),failed},true)
   json({mode,day,counts,failed,warnings,lanes:totals(rows,'lane'),statuses:totals(rows,'status'),changes:delta.changedKeys.length,snapshot:dest,
     ...(mode==='demo'?{examples:rows.map(r=>({org:r.org,lane:r.lane,action:r.action,subject:r.draft?.subject}))}:{})})
   if(failed.length&&command!=='watch')process.exitCode=1
@@ -113,13 +119,19 @@ async function main(){
       const failed=interrupted && existsSync(partial)
         ? readBatch(partial).failed : batch.failed
       const outdated=interrupted || (!demo && batch.configHash!==digest(settings()))
-      return json({dashboard:resolve(writeDashboard(root,{...batch,failed,activity:batch.mode==='live'?await readActivity(root):undefined},outdated)),rows:batch.rows.length})
+      return json({dashboard:resolve(await dashboard({...batch,failed,activity:batch.mode==='live'?await readActivity(root):undefined},outdated)),rows:batch.rows.length})
     }
     case 'watch':
       for(;;){
         try{await scan('live')}catch(e){console.error(String(e))}
         await sleep(24*60*60*1000)
       }
+    case 'blockers':{
+      if(arg && arg!=='--demo')throw Error('Use blockers or blockers --demo')
+      const batch=arg==='--demo'?readBatch(demoFile):current()
+      const entries=organizationRows(batch.rows,batch.data.clients)
+      return json({mode:batch.mode,day:batch.day,...blockerSummary(entries.map(e=>e.row))})
+    }
     case 'list':{
       const batch=current()
       const options=process.argv.slice(3)
@@ -127,12 +139,14 @@ async function main(){
       const changed=options.includes('--changes')?new Set(batch.changedKeys):null
       const filtered=batch.rows.filter(r=>(!changed||changed.has(r.key))&&
         (!query||r.lane===query||(query==='zynt'&&r.signal?.id.startsWith('zynt:'))||r.org.toLowerCase().includes(query.toLowerCase())))
-      return json(filtered.map(r=>({key:r.key,lane:r.lane,org:r.org,kind:r.signal?.kind,call:r.call?.title,status:existsSync(receipt(root,r))?'attempted':r.status,action:r.action})))
+      const history=await deliveryHistory(filtered,root)
+      return json(filtered.map(r=>({key:r.key,lane:r.lane,org:r.org,kind:r.signal?.kind,call:r.call?.title,status:history.has(deliveryKey(r))?'attempted':r.status,action:r.action})))
     }
     case 'show':{
       const row=current().rows.find(r=>r.key===arg)
       if(!row)throw Error('Unknown lead key')
-      return json({...row,attempted:existsSync(receipt(root,row))})
+      const delivery=(await deliveryHistory([row],root)).get(deliveryKey(row))
+      return json({...row,attempted:!!delivery,delivery})
     }
     case 'enrich':{
       const input=settings()
@@ -148,7 +162,9 @@ async function main(){
       if(batch.mode!=='live'||batch.day!==warsawDay()||batch.failed.length||!isLatest(batch.scanId)||
         existsSync(partial)||digest(input)!==batch.configHash)
         throw Error('Run a complete live scan with the current client settings today')
-      const row=buildQueue({...batch.data,clients:input.clients},batch.contacts??directory(),batch.day).find(r=>r.key===arg)
+      const rebuilt=buildQueue({...batch.data,clients:input.clients},batch.contacts??directory(),batch.day)
+      const matches=organizationRows(rebuilt,input.clients).filter(e=>e.row.key===arg)
+      const row=matches.length===1?matches[0].row:undefined
       const saved=batch.rows.find(r=>r.key===arg)
       if(!row||!saved||flag!=='--approve'||row.revision!==approval||row.status!=='review'||digest(saved)!==digest(row))
         throw Error('Review the exact draft, source, permission, deadline and eligibility first')
@@ -158,11 +174,11 @@ async function main(){
         for(const name of ['RESEND_API_KEY','RESEND_FROM','RESEND_REPLY_TO'])
           if(env[name]&&process.env[name]===undefined)process.env[name]=env[name]
       }
-      try{return json({accepted:await deliver(root,row,approval,mailTransport(approval))})}
-      finally{refreshDashboard(batch)}
+      try{return json({accepted:await deliverConfigured(root,row,approval,mailTransport(approval))})}
+      finally{await refreshDashboard(batch)}
     }
     default:
-      console.log('npm run gtm -- demo | scan | import | watch | dashboard [--demo] | list [--changes] [lane or name] | show KEY | enrich CLIENT_ID (--confirm-lookup or --status REQUEST_ID) | send KEY --approve REVISION')
+      console.log('npm run gtm -- demo | scan | import | watch | dashboard [--demo] | blockers [--demo] | list [--changes] [lane or name] | show KEY | enrich CLIENT_ID (--confirm-lookup or --status REQUEST_ID) | send KEY --approve REVISION')
       if(command)process.exitCode=1
   }
 }

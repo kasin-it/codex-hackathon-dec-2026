@@ -1,4 +1,6 @@
+import { reviewHTML, reviewCSS, reviewJS } from './review-dialog.ts'
 import { icpHTML, icpCSS, icpJS } from './icp-editor.ts'
+import { blockerJS } from './blockers.ts'
 import { analyticsHTML, analyticsCSS, analyticsJS } from './analytics.ts'
 import { reminderHTML, editorHTML, reminderCSS, reminderJS } from './reminders.ts'
 import { guideHTML, guideCSS, guideJS } from './guide.ts'
@@ -114,6 +116,7 @@ ${leadCSS}
 ${vendorCSS}
 ${analyticsCSS}
 ${icpCSS}
+${reviewCSS}
 </style>
 </head>
 <body>
@@ -152,6 +155,7 @@ ${icpCSS}
   <span id="lastCheck" hidden></span>
   <button id="refresh" title="Pobierz ostatnie zapisane wyniki" hidden>Odśwież</button>
 </div>${navHTML}</header>
+${reviewHTML}
 <div id="reviewMessage" role="status" hidden></div>
 <main>
 ${mapHTML}
@@ -252,6 +256,7 @@ function showWarnings(offline=false){
 }
 function savedResults(){
   renderIcp()
+  renderBlockers(data.blockers)
   $('mode').replaceChildren({live:'Zapisany skan',demo:'Dane demonstracyjne',offline:'Import lokalny'}[data.mode])
   $('stamp').textContent=date(data.day)
   $('stamp').dateTime=data.day
@@ -310,22 +315,11 @@ function showActivity(run){
     return item
   }))
 }
-const reasons={
-  'pilot profile':'Pilotaż bez wysyłki.',
-  'opt-out':'Organizacja zrezygnowała z kontaktu.',
-  'conflicting decision or identity':'Zweryfikuj rozbieżne decyzje lub dane organizacji.',
-  'no current actionable event':'Brakuje aktualnego sygnału do działania.',
-  'confirm signed agreement':'Sprawdź, czy umowa została podpisana.',
-  'verify event date':'Potwierdź datę zdarzenia.',
-  'no matching open call':'Brak pasującego otwartego naboru.',
-  'verify named contact, role and work email':'Potwierdź osobę, jej rolę i służbowy adres e-mail.',
-  'no documented email permission for this purpose':'Brakuje udokumentowanej zgody na taki e-mail.',
-  'verify applicant type':'Potwierdź typ wnioskodawcy.'
-}
+${blockerJS}
 function nextAction(row){
+  if(row.reasons.includes('opt-out'))return reasons['opt-out']
   if(row.attempted)return 'Sprawdź wynik poprzedniej próby kontaktu w rejestrze wysyłek.'
-  if(row.reasons.includes('opt-out'))return 'Uszanuj rezygnację i wyklucz organizację z kontaktu.'
-  if(row.reasons.includes('conflicting decision or identity'))return 'Porównaj decyzje źródłowe i potwierdź tożsamość wnioskodawcy.'
+  if(row.reasons.includes('conflicting decision or identity'))return reasons['conflicting decision or identity']
   if(belongs(row,'zynt'))return 'Otwórz publikację i sprawdź rolę organizacji. Data wykrycia przez Zynt może różnić się od daty zdarzenia.'
   if(belongs(row,'jobs'))return 'Sprawdź, czy oferta jest aktualna i jaki zespół zajmuje się grantami. Rekrutacja nie potwierdza wniosku.'
   if(belongs(row,'podcasts'))return 'Sprawdź wypowiedź i afiliację w źródle. Potwierdź, kto odpowiada za projekt i na jakim jest etapie.'
@@ -371,6 +365,7 @@ ${icpJS}
 let reviewsReady=false,accepted=[],selectedKey=null,reviews=[],messageTimer,epoch=0
 const saving=new Set()
 const storage='waterflow-reviews:'+location.pathname
+${reviewJS}
 function notify(text){
   clearTimeout(messageTimer)
   $('reviewMessage').textContent=text
@@ -406,7 +401,7 @@ async function syncReviews(){
       const res=await fetch('/dashboard/reviews',{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)})
       if(!res.ok)throw Error()
       next=(await res.json()).reviews
-    }else next=JSON.parse(localStorage.getItem(storage)||'[]')
+    }else next=[...new Map(offlineReviews().map(r=>[r.key,r])).values()]
     if(serial!==epoch)return
     if(!Array.isArray(next))throw Error()
     const refresh=!reviewsReady||!$('reviewError').hidden
@@ -428,7 +423,9 @@ async function reviewSignal(row,decision){
   saving.add(row.key)
   epoch++
   try{
-    const body={key:row.key,revision:row.revision,decision}
+    const details=await reviewDetails(row,decision)
+    if(!details)return
+    const body={key:row.key,revision:row.revision,decision,...details,draftVersion:row.draftVersion??null}
     let review
     if(data.hosted){
       const res=await fetch('/dashboard/reviews',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -439,7 +436,7 @@ async function reviewSignal(row,decision){
       if(review.key!==row.key||review.revision!==row.revision||review.decision!==decision)throw Error()
     }else review={...body,updatedAt:new Date().toISOString()}
     const next=[...reviews.filter(r=>r.key!==row.key),review]
-    if(!data.hosted)localStorage.setItem(storage,JSON.stringify(next))
+    if(!data.hosted)localStorage.setItem(storage,JSON.stringify([...offlineReviews(),review]))
     reviews=next
     if(decision==='accepted')selectLead(row.key)
     else if(main.dataset.view==='leady')navigate(pageURL('sygnaly'))

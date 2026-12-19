@@ -1,4 +1,5 @@
 import { Readable } from 'node:stream'
+import { load } from 'cheerio'
 import type { Signal } from './types.ts'
 
 const education = ['higher-education', 'education']
@@ -8,20 +9,25 @@ const innovation = ['rd', 'innovation']
 // the row number and cell boundaries in PDF points. Refuse silent schema drift.
 const sources = {
   erasmus: {
+    index: 'https://erasmusplus.org.pl/dokumenty?download_category=wynikikonkursu',
     url: 'https://erasmusplus.org.pl/brepo/panel_repo_files/2026/07/31/lqp5en/ka220-hed-wyniki-na-strone-2026.pdf',
-    published: '2026-07-31', topics: education, count: 191,
+    published: '2026-07-31', topics: education, minimumRows: [191], anchor: /^2026-1-PL01-/, anchorX: 53,
     rowEnd: 30, id: /^2026-1-PL01-KA220-HED-\d{9}$/,
     idColumn: [50, 60], org: [400, 550], title: [210, 400], status: [726, 810],
   },
   fers: {
+    index: 'https://www.gov.pl/web/ncbr/informacja-o-wynikach-oceny-projektow-w-naborze-nr-fers0105-ip08-00126-uczenie-sie-przez-cale-zycie---rozwoj-oferty-uczelni',
+    label: /lista projektów podlegających ocenie\b/i,
     url: 'https://www.gov.pl/attachment/0f8ecb04-3052-4756-a9e6-43cfefec0bf5',
-    published: '2026-12-10', topics: education, count: 131, // 134 less 3 withdrawn
+    published: '2026-12-10', topics: education, minimumRows: [134], anchor: /^FERS\.01\.05-/, anchorX: 84,
     rowEnd: 75, id: /^FERS\.01\.05-IP\.08-\d{4}\/26$/,
     idColumn: [80, 90], org: [180, 320], title: [320, 550], status: [675, 800],
   },
   smart: {
+    index: 'https://www.gov.pl/web/ncbr/zakonczenie-oceny-wnioskow-zlozonych-w-ramach-naboru-nr-feng0101-ip01-00126--sciezka-smart-dla-duzych-przedsiebiorstw',
+    label: /lista rankingowa projektów ocenionych po ii etapie\s*[-–—]\s*lista końcowa\b/i,
     url: 'https://www.gov.pl/attachment/357c8e37-f38a-43c7-9e0e-7ac82def0110',
-    published: '2026-10-26', topics: innovation, count: 64,
+    published: '2026-10-26', topics: innovation, minimumRows: [36, 28], anchor: /^FENG\.01\.01-/, anchorX: 38,
     rowEnd: 30, id: /^FENG\.01\.01-IP\.01-[A-Z0-9]{4}\/26$/,
     idColumn: [35, 45], org: [105, 125], title: [185, 205], status: [715, 725],
   },
@@ -32,8 +38,9 @@ type Fragment = [x: number, text: string]
 type Row = { page: number, number: string, cells: Fragment[] }
 
 function classify(status: string): Signal['kind'] | undefined {
-  if (/^(zaakceptowany|Pozytywny – wybrany dodofinansowania|Wybrany do dofinansowania)$/.test(status)) return 'selected'
-  if (/^(odrzucony(?: - niska jakość)?|Negatywny – odrzucony na etapie oceny merytorycznej|Niewybrany do dofinansowania)$/.test(status)) return 'rejected'
+  status = status.toLowerCase().replace(/\s*[-–—]\s*/g, ' - ').replace(/dodofinansowania$/, 'do dofinansowania')
+  if (/^(zaakceptowany|pozytywny - wybrany do dofinansowania|wybrany do dofinansowania)$/.test(status)) return 'selected'
+  if (/^(odrzucony(?: - niska jakość)?|negatywny - odrzucony na etapie oceny merytorycznej|niewybrany do dofinansowania)$/.test(status)) return 'rejected'
   if (status === 'umieszczony na liście rezerwowej') return 'reserve'
 }
 
@@ -46,24 +53,57 @@ function joinName(name: string) {
     .replace(/(\S-) /g, '$1')
 }
 
-export function parseDecisionRows(source: Source, pages: Fragment[][]): Signal[] {
+function checkNumbering(source: Source, rows: Row[]) {
+  const minimum = sources[source].minimumRows
+  const counts = [0]
+  for (const { number, page } of rows) {
+    if (number === '1' && counts[0] && counts.length < minimum.length) counts.push(0)
+    const section = counts.length - 1
+    counts[section]++
+    if (Number(number) !== counts[section]) {
+      throw new Error(`${source} unexpected row ${number} on page ${page}`)
+    }
+  }
+  if (minimum.some((value, i) => (counts[i] ?? 0) < value)) {
+    throw new Error(`${source} table incomplete. Found ${counts.join('+')} rows, expected at least ${minimum.join('+')}`)
+  }
+}
+
+export function parseDecisionRows(source: Source, pages: Fragment[][], complete = false, url: string = sources[source].url): Signal[] {
   const spec = sources[source]
+  // A changed margin moves the row numbers and all columns together.
+  const anchor = pages.flat().find(([, text]) => spec.anchor.test(text))
+  // SMART's second section starts at x=43 instead of 38, with the same status column.
+  const anchorX = source === 'smart' && !complete && anchor?.[0] === 43 ? 43 : spec.anchorX
+  const offset = anchor ? anchor[0] - anchorX : 0
+  if (Math.abs(offset) > 24) throw new Error(source + ' unexpected application column')
   const rows: Row[] = []
   let row: Row | undefined
   for (const [index, page] of pages.entries()) {
     // Only the SMART table continues a row across page breaks.
     if (source !== 'smart') row = undefined
-    for (const [x, str] of page) {
-      if (x < spec.rowEnd && /^\d+$/.test(str)) {
-        row = { page: index + 1, number: str, cells: [] }
+    for (const [left, str] of page) {
+      const x = left - offset
+      if (x < spec.rowEnd && /^\d+\.?$/.test(str)) {
+        row = { page: index + 1, number: str.replace(/\.$/, ''), cells: [] }
         rows.push(row)
       } else if (str === 'Razem:' || str.startsWith('Lista projektów ocenionych')) {
         row = undefined
-      } else if (row) row.cells.push([x, str])
+      } else {
+        if (complete && spec.anchor.test(str)) {
+          if (!row) throw new Error(`${source} application without row number on page ${index + 1}`)
+          if (x < spec.idColumn[0] || x >= spec.idColumn[1]) {
+            throw new Error(`${source} unexpected application column on page ${index + 1}`)
+          }
+        }
+        row?.cells.push([x, str])
+      }
     }
   }
 
-  const decisions = new Map<string, Signal>()
+  if (complete) checkNumbering(source, rows)
+  const seen = new Set<string>()
+  const decisions: Signal[] = []
   for (const { page, number, cells } of rows) {
     const cell = ([start, end]: readonly number[]) =>
       cells.filter(([x]) => x >= start && x < end).map(([, str]) => str).join(' ').replace(/\s+/g, ' ').trim()
@@ -73,20 +113,59 @@ export function parseDecisionRows(source: Source, pages: Fragment[][]): Signal[]
     const status = cell(spec.status)
     const kind = classify(status)
     // An amount of zero, withdrawal or unrecognized wording never implies rejection.
-    if (!kind || !spec.id.test(applicationId) || !org || !title) continue
+    const withdrawn = source === 'fers' && /^Wniosek wycofany przez Wnioskodawcę z naboru$/i.test(status)
+    if ((!kind && !withdrawn) || !spec.id.test(applicationId) || !org || !title) {
+      if (complete) throw new Error(`${source} unrecognized decision on page ${page}, row ${number}`)
+      continue
+    }
     const id = 'decision:' + applicationId
-    if (decisions.has(id)) throw new Error('Duplicate application in ' + source + ': ' + applicationId)
-    decisions.set(id, {
+    if (seen.has(id)) throw new Error('Duplicate application in ' + source + ': ' + applicationId)
+    seen.add(id)
+    if (!kind) continue
+    decisions.push({
       id, org, title, kind, applicationId, at: spec.published, topics: [...spec.topics],
-      url: spec.url + '#page=' + page,
+      url: url + '#page=' + page,
       evidence: 'p. ' + page + ', row ' + number + ' · ' + applicationId + ' · ' + status,
     })
   }
-  return [...decisions.values()]
+  if (complete && source === 'fers' && decisions.length < 131) throw new Error('fers missing decisions')
+  return decisions
 }
 
-async function download(url: string) {
-  const response = await fetch(url, { signal: AbortSignal.timeout(60000) })
+function officialLink(value: string | undefined, portal: URL) {
+  const link = value && URL.parse(value, portal)
+  if (!link || link.origin !== portal.origin || link.username || link.password) return
+  link.search = ''
+  link.hash = ''
+  return link
+}
+
+// Only resolve replacements for the same published round. A different round
+// needs its own publication date, layout and completeness checks.
+export function decisionUrl(source: Source, html: string): string {
+  const spec = sources[source]
+  const portal = new URL(spec.index)
+  const $ = load(html)
+  const matches = new Set<string>()
+  for (const element of $('a[href]')) {
+    const link = officialLink($(element).attr('href'), portal)
+    if (!link) continue
+    if ('label' in spec) {
+      const label = $(element).text().replace(/\u200b/g, '').replace(/[\s_]+/g, ' ')
+      if (!/^\/attachment\/[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(link.pathname) || !spec.label.test(label)) continue
+    } else {
+      const folder = '/brepo/panel_repo_files/' + spec.published.replaceAll('-', '/') + '/'
+      const file = link.pathname.split('/').at(-1)!
+      if (!link.pathname.startsWith(folder) || !/ka220-hed/i.test(file) || !/wyniki/i.test(file) || !/\.pdf$/i.test(file)) continue
+    }
+    matches.add(link.href)
+  }
+  if (matches.size > 1) throw new Error(source + ' ambiguous decision links')
+  return matches.values().next().value ?? spec.url
+}
+
+async function download(url: string, timeout = 60000) {
+  const response = await fetch(url, { signal: AbortSignal.timeout(timeout) })
   if (!response.ok || !response.body) throw new Error('Download failed ' + response.status + ' ' + url)
   return response
 }
@@ -94,7 +173,11 @@ async function download(url: string) {
 export async function scrapeDecisionSource(source: Source): Promise<Signal[]> {
   const spec = sources[source]
   const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
-  const response = await download(spec.url)
+  // An unavailable index can use the verified attachment. Never retry a
+  // malformed or incomplete replacement against the older PDF.
+  const html = await download(spec.index, 8000).then(response => response.text()).catch(() => '')
+  const url = decisionUrl(source, html)
+  const response = await download(url)
   const task = getDocument({ data: new Uint8Array(await response.arrayBuffer()), verbosity: 0 })
   try {
     const doc = await task.promise
@@ -109,9 +192,7 @@ export async function scrapeDecisionSource(source: Source): Promise<Signal[]> {
       pages.push(cells)
       page.cleanup()
     }
-    const rows = parseDecisionRows(source, pages)
-    if (rows.length !== spec.count) throw new Error(source + ' table changed. Parsed ' + rows.length + ' of ' + spec.count + ' expected decisions')
-    return rows
+    return parseDecisionRows(source, pages, true, url)
   } finally {
     await task.destroy()
   }
@@ -125,11 +206,26 @@ const register = 'https://funduszeeuropejskie.gov.pl/raporty-i-analizy-stan-wdra
 const baseline = '/wp-content/uploads/2026/12/525_Umowy_pelna_lista_2026_11_30.xlsx'
 
 export function agreementUrl(html: string): string {
-  const files = html.matchAll(/data-url="(\/wp-content\/uploads\/\d{4}\/\d\d\/525_Umowy_pelna_lista_\d{4}_\d\d_\d\d(?:-\d+)?\.xlsx)"/g)
-  // The index sometimes lags behind the most recently verified workbook.
-  let path = baseline
-  for (const [, file] of files) if (file > path) path = file
-  return new URL(path, register).href
+  const $ = load(html)
+  const portal = new URL(register)
+  const release = /^\/wp-content\/uploads\/\d{4}\/\d\d\/525_Umowy_pelna_lista_(\d{4}_\d\d_\d\d)(?:-(\d+))?\.xlsx$/i
+  let latest = new URL(baseline, portal)
+  let [, date, revision = '0'] = release.exec(baseline)!
+  for (const element of $('[data-url], a[href]')) {
+    for (const attribute of ['data-url', 'href']) {
+      const link = officialLink($(element).attr(attribute), portal)
+      if (!link) continue
+      const match = release.exec(link.pathname)
+      if (!match) continue
+      const [, day, version = '0'] = match
+      if (day > date || (day === date && Number(version) > Number(revision))) {
+        latest = link
+        date = day
+        revision = version
+      }
+    }
+  }
+  return latest.href
 }
 
 export async function readAgreements(input: Readable, url: string): Promise<Signal[]> {

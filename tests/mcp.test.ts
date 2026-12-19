@@ -38,6 +38,8 @@ test('stdio handshake, scoped read-only tools, organization drilldown and input 
   const status=await call('pipeline_status')
   assert.equal(status.mode,'demo')
   assert.equal(status.leads,4)
+  assert.equal(z.object({held:z.number()}).parse(status.blockers).held,4)
+  assert.equal(status.attemptedLeads,0)
   assert.equal(status.stale,false)
   assert.equal(status.reviewsAvailable,false)
   assert.equal(status.decisions,null)

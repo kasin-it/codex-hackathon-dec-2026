@@ -76,7 +76,7 @@ export const mailJS=String.raw`
     back.href=pageURL('leady',null,row.key)
     const details=el('div','wf-row',el('strong','',row.org),el('div','wf-chips',badge(row),el('span','wf-badge',stage(row))))
     const context=el('span','wf-note',signalLabel(row)+' · '+(row.signal||row.call).title)
-    const holds=row.reasons.map(reason=>reasons[reason]).filter(Boolean)
+    const holds=holdActions(row)
     if(stale)holds.unshift('Dane z poprzedniego skanu.')
     preview.replaceChildren(details,el('h3','',subject),context,el('p','message',text),el('div','wf-row',back,copy),
       el('p','mail-note',holds.join(' ')||'Sprawdź adresata, zgodę na kontakt oraz aktualność danych.'))

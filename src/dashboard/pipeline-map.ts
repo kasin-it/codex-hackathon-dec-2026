@@ -1,3 +1,5 @@
+import { blockerHTML, blockerCSS } from './blockers.ts'
+
 // Route cards and table tabs share the same signalType classification.
 const triggers=[
   ['mysli','Myśli o dotacji','planuje wniosek','#0B5FD6','#E8F0FD','#0848A6'],
@@ -17,6 +19,7 @@ export const mapHTML=`
     </div>
     <a class="agenda-link" data-page="przypomnienia"><strong>Przypomnienia →</strong><span id="taskSummary"></span></a>
   </div>
+  ${blockerHTML}
   <div class="flow-top">
     <h2 id="pipeline">Pipeline GTM · od publicznego sygnału do klienta, który poleca</h2>
     <a data-page="instrukcja" class="flow-help">Jak zacząć? →</a>
@@ -63,6 +66,7 @@ export const mapHTML=`
   </div>
 </section>`
 export const mapCSS=`
+${blockerCSS}
 #flow{background:white;border:1px solid #E5E7EB;border-radius:12px;padding:24px}
 .profile-bar{display:flex;align-items:center;justify-content:space-between;gap:24px;padding-bottom:14px;border-bottom:1px solid #E5E7EB;margin-bottom:16px}
 .profile-bar h3{margin:0;font-size:15px}
