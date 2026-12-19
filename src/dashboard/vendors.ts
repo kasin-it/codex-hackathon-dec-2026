@@ -92,7 +92,7 @@ export const vendorCSS=String.raw`
 .wf-tool .wf-status{font-size:11px;font-weight:700;padding:2px 6px;border-radius:4px;background:#F3F4F6;color:#4B5563;flex:none}
 .wf-tool[data-state=done] .wf-status{background:#E7F5EC;color:#166534}
 .wf-tool[data-state=limit] .wf-status{background:#FEF7DC;color:#854D0E}
-.wf-tool:is([data-state=warn],[data-state=error]) .wf-status{background:#FEF3E2;color:#92400E}
+.wf-tool[data-state=error] .wf-status{background:#FEF3E2;color:#92400E}
 .wf-tool:is([data-state=config],[data-state=running]) .wf-status{background:#EAF2FF;color:#1055AD}
 .wf-tool details{margin-top:auto;padding-top:6px}
 .wf-tools summary{cursor:pointer;width:fit-content;font-weight:500;line-height:30px;color:#111827}
@@ -119,7 +119,7 @@ export const vendorJS=String.raw`
     node.textContent=value
     return node
   }
-  const labels={done:'Pobrano',empty:'Bez wyników',running:'W toku',waiting:'Czeka',warn:'Uwaga',error:'Błąd',
+  const labels={done:'Pobrano',empty:'Bez wyników',running:'W toku',waiting:'Czeka',warn:'Niepełne dane',error:'Błąd',
     limit:'Limit',disabled:'Wyłączone',unknown:'Brak danych',config:'Ustawiono',manual:'Na żądanie',test:'Test'}
   const fmt=n=>Number.isFinite(n)?n.toLocaleString('pl-PL'):'—'
   const metric=(n,one,many,few=many)=>Number.isFinite(n)
@@ -217,7 +217,7 @@ export const vendorJS=String.raw`
       feed('BLDG','intent.careers',f.careers,'https://bldg.pl/kariera/')
     ])
     card('jobs','Portale pracy','Strony karier pracodawców',metric(c.jobs,'oferta','ofert','oferty'),
-      warnings('jobs').length?'Brak odczytu · '+warnings('jobs').join(', '):'Oferty z obowiązkami przy projektach grantowych.',status('jobs'),[
+      'Oferty z obowiązkami przy projektach grantowych.',status('jobs'),[
       feed('Sieć Łukasiewicz','jobs.lukasiewicz',f.lukasiewicz,'https://lukasiewicz.gov.pl/kariera/'),
       feed('Grantera','jobs.grantera',f.grantera,'https://grantera.pl/kariera/'),
       feed('4system','jobs.system4',f.system4,'https://polska.4system.com/kariera.html'),
@@ -248,12 +248,12 @@ export const vendorJS=String.raw`
       ['Wszystkie kontakty publiczne',fmt(c.contacts)],['RAD-on',undefined,'https://radon.nauka.gov.pl/opendata/polon/institutions']
     ])
     card('contacts','Strony instytucji','Biura projektów i firmy',metric(c.officeContacts,'kontakt','kontaktów','kontakty'),
-      offices.length?'Brak odczytu · '+offices.join(', '):'Sprawdzane dla organizacji obecnych w danych.',
+      'Sprawdzane dla organizacji obecnych w danych.',
       offices.length||issues.includes('contacts')?'warn':status('offices',c.officeContacts),[
       ['Civitas','https://civitas.edu.pl/pl/nauka-i-rozwoj/dzial-koordynacji-projektow'],
       ['PCSS','https://www.pcss.pl/kierownictwo/'],['Uniwersytet w Białymstoku','https://uwb.edu.pl/uniwersytet/projekty/kontakt'],
       ['INTERMAG','https://intermag.pl/kontakt/'],['Innology','https://www.innology.pro/kontakt']
-    ].map(([label,url])=>[label,offices.includes(new URL(url).hostname)?'Błąd':undefined,url]))
+    ].map(([label,url])=>[label,offices.includes(new URL(url).hostname)?'Brak odczytu':undefined,url]))
     card('bettercontact','BetterContact','Adresy służbowe do weryfikacji',
       c.bettercontact===undefined?'Brak pomiaru':fmt(c.bettercontact)+' / '+fmt(c.bettercontactEligible),
       quota('bettercontact',c.bettercontactLeft),status('bettercontact',c.bettercontact,c.bettercontactLeft===0),[
