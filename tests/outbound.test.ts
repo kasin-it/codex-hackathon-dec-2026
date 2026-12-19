@@ -120,20 +120,39 @@ test('an ambiguous SMTP timeout reserves the delivery until manual reconciliatio
 test('BetterContact requests work email only, without modifying the client or consent', async () => {
   const missing = { ...client, email: undefined, permission: 'unknown' as const, consentRef: undefined }
   const before = structuredClone(missing)
+  let ref=''
   const fake: typeof fetch = async (url, init) => {
-    assert.equal(url, 'https://api.bettercontact.rocks/v2/enrich')
+    assert.equal(url, 'https://app.bettercontact.rocks/api/v2/async')
     assert.equal(init?.method, 'POST')
-    assert.equal(new Headers(init?.headers).get('authorization'), 'Bearer mock')
-    assert.deepEqual(JSON.parse(String(init?.body)), {
-      first_name: 'Anna', last_name: 'Testowa', company: client.org, enrich: ['email']
+    assert.equal(new Headers(init?.headers).get('X-API-Key'), 'mock')
+    const body=JSON.parse(String(init?.body))
+    ref=body.data[0].custom_fields.ref
+    assert.match(ref,/^[a-f0-9]{20}$/)
+    assert.deepEqual(body, {
+      data:[{first_name:'Anna',last_name:'Testowa',company:client.org,custom_fields:{ref}}],
+      enrich_email_address:true,enrich_phone_number:false
     })
-    return Response.json({ email: 'candidate@example.org', verified: true })
+    return Response.json({success:true,id:'req-1'},{status:201})
   }
-  const result = await findEmail(missing, 'mock', fake)
-  assert.equal(result.candidate, 'candidate@example.org')
+  const receipt = await findEmail(missing,'mock',fake)
+  assert.equal(receipt.status,'pending')
+  assert.equal(receipt.requestId,'req-1')
+  const read=(status:string,enriched=true):typeof fetch=>async(url,init)=>{
+    assert.equal(url,'https://app.bettercontact.rocks/api/v2/async/req-1')
+    assert.equal(init?.method,'GET')
+    assert.equal(new Headers(init?.headers).get('X-API-Key'),'mock')
+    if(status==='processing')return Response.json({status},{status:202})
+    return Response.json({status:'terminated',data:[{enriched,custom_fields:[{name:'ref',value:ref}],
+      contact_email_address:'candidate@example.org',contact_email_address_status:status}]})
+  }
+  const check=(status:string,enriched=true)=>findEmail(missing,'mock',read(status,enriched),receipt.requestId)
+  assert.equal((await check('processing')).status,'pending')
+  assert.equal((await check('deliverable')).candidate,'candidate@example.org')
+  assert.equal((await check('deliverable',false)).candidate,null)
+  assert.equal((await check('catch_all')).candidate,null)
+  await assert.rejects(findEmail({...missing,org:'Different employer'},'mock',read('deliverable'),'req-1'),/do not match/)
+  await assert.rejects(findEmail(missing,'mock',unexpected,'../invalid'),/Invalid request ID/)
   assert.deepEqual(missing, before)
-  const unverified = await findEmail(missing, 'mock', async () => Response.json({ email: 'guess@example.org', verified: false }))
-  assert.equal(unverified.candidate, null)
   await assert.rejects(findEmail(missing, 'mock', async () => new Response(null, { status: 202 })), /202/)
   for (const p of [client, { ...missing, roleVerified: false }, { ...missing, contact: 'Company office' },
     { ...missing, role: 'Recruiter' }, { ...missing, permission: 'opted-out' as const }]) {

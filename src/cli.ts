@@ -126,9 +126,10 @@ async function main(){
     case 'enrich':{
       const input=settings()
       const client=input.clients.find(p=>p.id===arg)
-      if(!client||flag!=='--confirm-lookup'||input.clients.some(p=>p.org===client.org&&p.permission==='opted-out'))
-        throw Error('Specify an unsuppressed client ID and --confirm-lookup')
-      return json(await findEmail(client,process.env.BETTERCONTACT_API_KEY||''))
+      const check=flag==='--status'&&!!approval
+      if(!client||(!check&&flag!=='--confirm-lookup')||input.clients.some(p=>p.org===client.org&&p.permission==='opted-out'))
+        throw Error('Specify an unsuppressed client ID and --confirm-lookup or --status REQUEST_ID')
+      return json(await findEmail(client,process.env.BETTERCONTACT_API_KEY||'',fetch,check?approval:undefined))
     }
     case 'send':{
       const batch=current()
@@ -144,7 +145,7 @@ async function main(){
       finally{refreshDashboard(batch)}
     }
     default:
-      console.log('npm run gtm -- demo | scan | import | watch | dashboard [--demo] | list [--changes] [lane or name] | show KEY | enrich CLIENT_ID --confirm-lookup | send KEY --approve REVISION')
+      console.log('npm run gtm -- demo | scan | import | watch | dashboard [--demo] | list [--changes] [lane or name] | show KEY | enrich CLIENT_ID (--confirm-lookup or --status REQUEST_ID) | send KEY --approve REVISION')
       if(command)process.exitCode=1
   }
 }
